@@ -136,6 +136,13 @@ server {
     }
     default_type application/octet-stream;
 
+    # PDF.js 二进制资源（浏览器请求 /web/pdfjs/；磁盘在 deploy 的 static/web/pdfjs/）
+    location ^~ /web/pdfjs/ {
+        alias /mnt/data/project/MyTodo/server/static/web/pdfjs/;
+        expires 7d;
+        add_header Cache-Control "public, must-revalidate";
+    }
+
     # 管理端 frontend（static/，base /web/）
     location /web {
         alias /mnt/data/project/MyTodo/server/static;
@@ -156,11 +163,6 @@ server {
             add_header Cache-Control "public, max-age=31536000, immutable";
         }
 
-        # PDF.js 等资源目录（文件名无 hash）
-        location ^~ /web/web/pdfjs/ {
-            expires 7d;
-            add_header Cache-Control "public, must-revalidate";
-        }
     }
 
     location /cockpit-secret/ {
