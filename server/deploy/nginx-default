@@ -136,6 +136,24 @@ server {
     }
     default_type application/octet-stream;
 
+    # Jitsi Meet — https://leo-zhao.natapp4.cc/meet/（natapp TLS → 本机 8848 HTTP）
+    # PUBLIC_URL=/meet 子路径；Docker 见 /mnt/data/jitsi-meet
+    location = /meet {
+        return 301 /meet/;
+    }
+    location ^~ /meet/ {
+        proxy_pass http://127.0.0.1:18080/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 86400;
+        proxy_send_timeout 86400;
+    }
+
     # PDF.js 二进制资源（浏览器请求 /web/pdfjs/；磁盘在 deploy 的 static/web/pdfjs/）
     location ^~ /web/pdfjs/ {
         alias /mnt/data/project/MyTodo/server/static/web/pdfjs/;

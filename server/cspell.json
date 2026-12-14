@@ -19,6 +19,8 @@
         "fucku",
         "funasr",
         "gunicorn",
+        "Jicofo",
+        "jitsi",
         "journalctl",
         "keyout",
         "Lanman",
@@ -50,7 +52,8 @@
         "werkzeug",
         "wifispeaker",
         "wlock",
-        "wsgi"
+        "wsgi",
+        "XMPP"
     ],
     "ignoreRegExpList": [
         "\\w+\\.\\w+"

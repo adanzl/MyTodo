@@ -155,7 +155,12 @@ sudo certbot renew --pre-hook "systemctl stop nginx" --post-hook "systemctl star
 
 ## 打包
 
-`git pull && npx npm run build --  --mode=production && npx capawesome apps:liveupdates:generatemanifest --path dist npx cap copy`
+```bash
+git pull
+npx npm run build -- --mode=production
+npx capawesome apps:liveupdates:generatemanifest --path dist
+npx cap copy
+```
 
 ## OpenFrp
 
@@ -314,6 +319,27 @@ docker run -d -p 9099:50000 --name cosy-voice --restart=always \
 cd fastapi && python3 client.py --port 50000 --mode <sft|zero_shot|cross_lingual|instruct>
 ```
 
+## Jitsi Meet
+
+- **nginx 反代**：`server/deploy/nginx-default` 里 `/meet/` → `127.0.0.1:18080`
+- **Docker**：mini `/mnt/data/jitsi-meet`；`PUBLIC_URL` 与对外 URL 一致（含 `/meet`）
+- **访问**：`https://<域名>/meet/`（无尾斜杠会 301）
+
+### 端口（mini / docker-jitsi-meet）
+
+| 用途 | 宿主机 | 协议 | 说明 |
+| --- | --- | --- | --- |
+| Web | `127.0.0.1:18080` | TCP | 本机，经 nginx 443 对外 |
+| JVB 媒体 | `0.0.0.0:18000` | UDP | 须客户端可达；`JVB_PORT`、`JVB_ADVERTISE_IPS` |
+| JVB REST | `127.0.0.1:8080` | TCP | 本机 |
+| Jicofo | `127.0.0.1:8888` | TCP | 本机 |
+| Prosody | 容器内 | TCP | 通常不映射 |
+
+路由器放行 **UDP 18000** 到 mini（`JVB_ADVERTISE_IPS`，当前 `192.168.50.172`）。
+NATAPP 仅 TCP 时外网会议可能要 TURN。
+
+部署：Mac push → mini pull →「配置 nginx」`cp` + `reload`。
+
 ## docker-chrome
 
 ```bash
@@ -336,15 +362,17 @@ sudo mkcert -cert-file /etc/ssl/self-signed/selfsigned.crt \
 
 ## 服务器端口
 
-| Server        | Port     | Server           |  Port |
-| ------------- | -------- | ---------------- | ----: |
-| my-todo       | 8000     | funASR-online    |  9095 |
-| code-server   | 8001     | funASR-offline   |  9096 |
-| mysql         | 8002     | ollama           |  9097 |
-| DBGate        | 8003     | dify             |  9098 |
-| nginx         | 8848/443 | cosy-voice       | x9099 |
-| redis         | 6379     | chml_frp         |  9100 |
-| cockpit       | 9090     | stable-diffusion |  9101 |
-| portainer     | 9000     | cursor-proxy     |  9102 |
-| redis_insight | 9001     | chrome           |  9103 |
-| video_factory | 9002     | mock-agent       |  9104 |
+| Server         | Port     | Server           | Port  |
+| -------------- | -------- | ---------------- | ----: |
+| my-todo        | 8000     | funASR-online    | 9095  |
+| code-server    | 8001     | funASR-offline   | 9096  |
+| mysql          | 8002     | ollama           | 9097  |
+| DBGate         | 8003     | dify             | 9098  |
+| nginx          | 8848/443 | cosy-voice       | x9099 |
+| redis          | 6379     | chml_frp         | 9100  |
+| cockpit        | 9090     | stable-diffusion | 9101  |
+| portainer      | 9000     | cursor-proxy     | 9102  |
+| redis_insight  | 9001     | chrome           | 9103  |
+| video_factory  | 9002     | mock-agent       | 9104  |
+| jitsi web      | 18080    | jitsi JVB (UDP)  | 18000 |
+| jitsi jvb REST | 8080     | jitsi jicofo     |  8888 |
