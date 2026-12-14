@@ -152,6 +152,11 @@ server {
         proxy_set_header Connection "upgrade";
         proxy_read_timeout 86400;
         proxy_send_timeout 86400;
+        # Jitsi 默认 <base href="/"/> 会让 libs 打到站点根（MyTodo），页面空白
+        proxy_set_header Accept-Encoding "";
+        sub_filter_types text/html;
+        sub_filter_once on;
+        sub_filter '<base href="/" />' '<base href="/meet/" />';
     }
 
     # PDF.js 二进制资源（浏览器请求 /web/pdfjs/；磁盘在 deploy 的 static/web/pdfjs/）
