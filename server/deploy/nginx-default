@@ -154,7 +154,6 @@ server {
         proxy_send_timeout 86400;
         # Jitsi 默认 <base href="/"/> 会让 libs 打到站点根（MyTodo），页面空白
         proxy_set_header Accept-Encoding "";
-        sub_filter_types text/html;
         sub_filter_once on;
         sub_filter '<base href="/" />' '<base href="/meet/" />';
     }
