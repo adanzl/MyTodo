@@ -121,6 +121,75 @@ server {
     }
 }
 
+# local.leo-zhao.top — 8443 TLS，复用 local 证书
+# /rdweb/、/rd/ws/* 在本块直连，避免落到 8848 的 location /；其余转发到 8848
+server {
+    listen 8443 ssl;
+    listen [::]:8443 ssl;
+
+    server_name local.leo-zhao.top;
+
+    # Let's Encrypt ECDSA（id-ecPublicKey）；勿只配 ECDHE-RSA-*，否则 TLS1.2 握手失败
+    # 不写 ssl_ciphers / ssl_prefer_server_ciphers，用 OpenSSL 默认（含 ECDHE-ECDSA-*）
+    ssl_certificate /etc/letsencrypt/live/local.leo-zhao.top/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/local.leo-zhao.top/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    client_max_body_size 2000m;
+
+    location = /rdweb {
+        return 301 /rdweb/;
+    }
+    location /rdweb/ {
+        alias /mnt/data/rust-desk/rdweb/;
+        try_files $uri $uri/ /rdweb/index.html;
+    }
+
+    location /rd/ws/id {
+        proxy_pass http://127.0.0.1:21118;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+        proxy_connect_timeout 7d;
+        proxy_send_timeout 7d;
+        proxy_read_timeout 7d;
+    }
+    location /rd/ws/relay {
+        proxy_pass http://127.0.0.1:21119;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+        proxy_connect_timeout 7d;
+        proxy_send_timeout 7d;
+        proxy_read_timeout 7d;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:8848;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_buffering off;
+        proxy_connect_timeout 7d;
+        proxy_send_timeout 7d;
+        proxy_read_timeout 7d;
+    }
+}
+
 # 默认服务器配置 - 其他所有域名
 server {
     listen 8848 default_server;
