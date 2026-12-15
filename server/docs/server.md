@@ -375,4 +375,4 @@ sudo mkcert -cert-file /etc/ssl/self-signed/selfsigned.crt \
 | redis_insight  | 9001     | chrome           | 9103  |
 | video_factory  | 9002     | mock-agent       | 9104  |
 | jitsi web      | 18080    | jitsi JVB (UDP)  | 18000 |
-| jitsi jvb REST | 8080     | jitsi jicofo     |  8888 |
+| jitsi jvb REST | 18088    | jitsi jicofo     | 18888 |
