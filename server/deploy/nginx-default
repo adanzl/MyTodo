@@ -204,6 +204,10 @@ server {
     listen [::]:8848 default_server;
     listen [::]:443 ssl default_server;
 
+    # natapp 以 HTTP 转发到本机 8848 时，nginx 默认会把相对重定向拼成
+    # http://域名:8848/... 的绝对地址；关闭后只发相对的 Location: /meet/
+    absolute_redirect off;
+
     root /mnt/data/project/MyTodo/dist;
     index index.html index.htm index.nginx-debian.html;
     
