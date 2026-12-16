@@ -12,8 +12,6 @@ server {
     # ssl_certificate /etc/ssl/self-signed/leo-dify.91svip.eu.cc.crt;
     # ssl_certificate_key /etc/ssl/self-signed/leo-dify.91svip.eu.cc.key;
     ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_prefer_server_ciphers on;
-    ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
 
     client_max_body_size 2000m;
 
@@ -116,6 +114,15 @@ server {
         proxy_read_timeout 7d;
     }
 
+    # Jitsi 白板协作（Excalidraw socket.io）→ 白板容器
+    location = /socket.io/ {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_pass http://127.0.0.1:18089/socket.io/?$args;
+    }
+
     location / {
         return 404;
     }
@@ -207,8 +214,6 @@ server {
     ssl_certificate /etc/letsencrypt/live/local.leo-zhao.top/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/local.leo-zhao.top/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
-    ssl_prefer_server_ciphers on;
-    ssl_ciphers ECDHE-RSA-AES256-GCM-SHA512:DHE-RSA-AES256-GCM-SHA512:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384;
 
     server_name _;
 
