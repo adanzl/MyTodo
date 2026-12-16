@@ -546,6 +546,12 @@ server {
 
     # Ionic 客户端（root: /mnt/data/project/MyTodo/dist）
     location / {
+        # Jitsi 退出会议时会硬编码跳回源站根 "/"；子路径部署下会落到 MyTodo。
+        # 从 /meet/ 页面发起的跳转送回 Jitsi 欢迎页，普通访问 MyTodo 不受影响。
+        if ($http_referer ~ "/meet/") {
+            return 302 /meet/;
+        }
+
         try_files $uri $uri/ /index.html;
 
         # 入口、版本文件、Service Worker：禁止长期缓存
