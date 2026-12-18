@@ -5,7 +5,6 @@ import * as _ from "lodash-es";
 import type { Dayjs } from "dayjs";
 import {
   RepeatOptions,
-  WEEK,
   PriorityOptions,
   GroupOptions,
   ColorOptions,
@@ -38,12 +37,10 @@ export function getRepeatOptions(id: number | string): RepeatOption {
  * 构建自定义重复标签
  */
 export function buildCustomRepeatLabel(repeatData: RepeatData): string {
-  let ret = "每周: ";
-  _.forEach(repeatData.week, (v: number) => {
-    ret += WEEK[v] + ",";
-  });
-  ret = ret.slice(0, -1);
-  return ret;
+  const shortWeek = ["日", "一", "二", "三", "四", "五", "六"];
+  const days = (repeatData.week ?? []).map((v) => shortWeek[v] ?? String(v));
+  if (!days.length) return "每周";
+  return `每周：${days.join("、")}`;
 }
 
 /**

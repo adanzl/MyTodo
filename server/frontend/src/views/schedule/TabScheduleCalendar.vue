@@ -33,7 +33,7 @@
       max-height="calc(100vh - 240px)"
     >
       <el-table-column label="ID" prop="id" width="60" />
-      <el-table-column label="名称" prop="title" min-width="180" />
+      <el-table-column label="名称" prop="title" min-width="180" show-overflow-tooltip />
       <el-table-column label="用户" width="80" align="center">
         <template #default="{ row }">
           <el-tag
@@ -108,7 +108,7 @@
           {{ formatTime(row.repeatEndTs) }}
         </template>
       </el-table-column>
-      <el-table-column label="重复规则" min-width="160">
+      <el-table-column label="重复规则" min-width="160" show-overflow-tooltip>
         <template #default="{ row }">
           {{ getRepeatRuleText(row.repeat, row.repeatData) }}
         </template>

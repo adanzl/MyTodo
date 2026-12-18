@@ -60,12 +60,10 @@ export const getRepeatOptions = (id: number | undefined | null): RepeatType => {
 };
 
 export function buildCustomRepeatLabel(repeatData: RepeatData) {
-  let ret = "每周: ";
-  _.forEach(repeatData.week, (v) => {
-    ret += WEEK[v] + ",";
-  });
-  ret = ret.slice(0, -1);
-  return ret;
+  const shortWeek = ["日", "一", "二", "三", "四", "五", "六"];
+  const days = (repeatData.week ?? []).map((v) => shortWeek[v] ?? String(v));
+  if (!days.length) return "每周";
+  return `每周：${days.join("、")}`;
 }
 
 /**
