@@ -5,6 +5,7 @@
     width="600px"
     align-center
     :before-close="handleClose"
+    class="px-6!"
   >
     <div v-if="isEdit && !occurrenceDate" class="mb-4 flex items-center gap-3">
       <span>编辑日期</span>
@@ -67,7 +68,7 @@
               <el-input-number v-model="formData.score" aria-label="星星" :min="0" :max="100" :step="1" size="small" />
             </div>
             <div class="flex items-center gap-1.5">
-              <el-icon color="#d97706" :size="18"><Coin /></el-icon>
+              <i-mdi-coin class="size-[18px] shrink-0 text-amber-500" />
               <el-input-number v-model="formData.coin" aria-label="金币" :min="0" :precision="0" :step="1" size="small" />
             </div>
           </div>
@@ -159,27 +160,42 @@
           </div>
         </el-form-item>
 
-        <el-form-item
+        <div
           v-if="formData.repeat && formData.repeat !== '0'"
-          label="重复结束"
-          prop="repeatEndTs"
+          class="flex gap-3"
         >
-          <el-date-picker
-            v-model="formData.repeatEndTs"
-            type="date"
-            placeholder="选择重复结束日期"
-            format="YYYY-MM-DD"
-            value-format="YYYY-MM-DD"
-            class="w-full!"
-          />
-        </el-form-item>
-        <el-form-item label="总奖励" class="items-center!">
-          <div class="flex items-center gap-4">
+          <div class="min-w-0 flex-1 basis-0">
+            <el-form-item label="重复结束" prop="repeatEndTs" class="w-full! items-center!">
+              <el-date-picker
+                v-model="formData.repeatEndTs"
+                type="date"
+                placeholder="选择重复结束日期"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                class="w-full!"
+              />
+            </el-form-item>
+          </div>
+          <div class="min-w-0 flex-1 basis-0">
+            <el-form-item label="总奖励" class="w-full! items-center!">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span class="flex items-center gap-1.5">
+                  <el-icon color="#ef4444" :size="18"><StarFilled /></el-icon>{{ totalStars }}
+                </span>
+                <span class="flex items-center gap-1.5">
+                  <i-mdi-coin class="size-[18px] shrink-0 text-amber-500" />{{ formData.coin ?? 0 }}
+                </span>
+              </div>
+            </el-form-item>
+          </div>
+        </div>
+        <el-form-item v-else label="总奖励" class="items-center!">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span class="flex items-center gap-1.5">
               <el-icon color="#ef4444" :size="18"><StarFilled /></el-icon>{{ totalStars }}
             </span>
             <span class="flex items-center gap-1.5">
-              <el-icon color="#d97706" :size="18"><Coin /></el-icon>{{ formData.coin ?? 0 }}
+              <i-mdi-coin class="size-[18px] shrink-0 text-amber-500" />{{ formData.coin ?? 0 }}
             </span>
           </div>
         </el-form-item>
@@ -236,7 +252,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
 import { ElMessage } from "element-plus";
-import { Coin, Delete, StarFilled } from "@element-plus/icons-vue";
+import { Delete, StarFilled } from "@element-plus/icons-vue";
 import type { FormInstance, FormRules } from "element-plus";
 import dayjs from "dayjs";
 import { buildTodoContent, createTodo, editTodo, getTodo } from "@/api/api-todo";

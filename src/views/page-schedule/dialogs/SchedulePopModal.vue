@@ -14,7 +14,7 @@
     </ion-header>
     <ion-content class="" ref="scheduleTab" mode="ios">
       <ion-list :inset="true">
-        <ion-item>
+        <ion-item >
           <ion-checkbox
             slot="start"
             @ionChange="onTaskCheckboxChange"
@@ -30,9 +30,8 @@
           </ion-input>
         </ion-item>
         <!-- 分组信息 -->
-        <ion-item class="group">
+        <ion-item class="group" lines="none">
           <ion-button id="btnGroup" class="flex-1 min-w-fit text-base" fill="none">
-            <!-- <ion-icon :icon="bookmarksOutline" class="mr-1"></ion-icon> -->
             <span class="mr-3">
               <component
                 :is="getGroupOptions(curScheduleData.groupId).icon"
@@ -46,7 +45,7 @@
             trigger="btnGroup"
             @update:value="onGroupChange"
             :value="curScheduleData.groupId" />
-          <ion-button id="btnPriority" class="flex-1 text-base" fill="none">
+          <ion-button id="btnPriority" class="flex-1 text-base " fill="none">
             <ion-label><strong>Pri</strong></ion-label>
             <component
               :is="getPriorityOptions(curScheduleData.priority).icon"
@@ -54,7 +53,7 @@
               width="36px"
               :color="getPriorityOptions(curScheduleData.priority).color" />
           </ion-button>
-          <ion-button id="btnColorSelect" class="flex-1 text-base" fill="none">
+          <ion-button id="btnColorSelect" class="flex-1 text-base " fill="none">
             <ion-icon slot="start" :icon="colorPaletteOutline" />
             <span
               :style="{ 'background-color': getColorOptions(curScheduleData.color).tag }"
@@ -65,10 +64,15 @@
             @update:value="onColorChange"
             :value="curScheduleData.color" />
         </ion-item>
-        <ion-item :button="globalVar?.user?.admin === 1" :detail="globalVar?.user?.admin === 1" @click="btnRewardClk">
-          <Icon icon="mdi:gift-outline" class="text-red-500 w-6 h-6" slot="start" />
-          <ion-label>奖励</ion-label>
-          <div slot="end" class="flex items-center gap-4">
+        <ion-item class="group" :button="globalVar?.user?.admin === 1"  @click="btnRewardClk">
+          <div class="flex items-center flex-1 justify-center ">
+            <span class="inline-flex shrink-0 items-center mr-1">
+              <Icon icon="mdi:gift-outline" class="text-red-500 w-[1.6em] h-[1.6em]" />
+            </span>
+            <ion-label class="ml-1">奖励</ion-label>
+          </div>
+          <div class="flex-1"></div>
+          <div class="flex items-center gap-4 flex-1">
             <span class="flex items-center gap-1">
               <Icon icon="mdi:star" class="text-red-500 w-5 h-5" />{{ curScheduleData.score ?? 0 }}
             </span>

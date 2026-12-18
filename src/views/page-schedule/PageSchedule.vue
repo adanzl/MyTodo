@@ -93,7 +93,7 @@
                         <h2 class="truncate" :class="{ 'line-through': schedule?.state === 1 }">
                           {{ schedule.title }}
                         </h2>
-                        <div class="flex text-gray-400">
+                        <div class="flex flex-wrap items-center text-gray-400">
                           <span class="mr-1 flex items-center text-base">
                             <component
                               :is="getGroupOptions(schedule.groupId).icon"
@@ -106,13 +106,13 @@
                           <span class="mr-3 flex items-center text-xs">
                             {{ schedule.allDay ? "全天" : schedule.startTs?.format("HH:mm") }}
                           </span>
-                          <span class="mr-1 flex items-center">
+                          <span class="mr-1 flex shrink-0 items-center">
                             <Icon icon="mdi:star" class="text-red-500 w-4 h-4 mr-1" />
-                            <p class="w-5 text-sm">
+                            <p class="text-sm">
                               {{ countAllReward(schedule) }}
                             </p>
                           </span>
-                          <span v-if="(schedule.coin ?? 0) > 0" class="mr-1 flex items-center gap-1 text-sm">
+                          <span v-if="Number(schedule.coin) > 0" class="mr-1 flex shrink-0 items-center gap-1 text-sm">
                             <Icon icon="mdi:coin" class="text-amber-500 w-4 h-4" />
                             {{ schedule.coin }}
                           </span>

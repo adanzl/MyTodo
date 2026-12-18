@@ -278,6 +278,7 @@ export class UData {
         os.order !== undefined && (schedule.order = os.order);
         // 积分
         os.score !== undefined && (schedule.score = os.score);
+        os.coin !== undefined && (schedule.coin = os.coin);
         // 子任务列表
         os.subtasks !== undefined && (schedule.subtasks = os.subtasks);
       }
