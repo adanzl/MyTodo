@@ -3,6 +3,7 @@
     v-model="dialogVisible"
     :title="isEdit ? '编辑日程' : '添加日程'"
     width="600px"
+    align-center
     :before-close="handleClose"
   >
     <el-form
@@ -10,9 +11,10 @@
       :model="formData"
       :rules="rules"
       label-width="100px"
+      class="[&_.el-form-item__content]:min-w-0 [&_.el-form-item__content]:flex-1"
     >
-      <section class="schedule-form-section">
-        <h3>日程内容</h3>
+      <section class="[&_.el-form-item:last-child]:mb-0!">
+        <h3 class="m-0 mb-3 text-sm font-semibold text-(--el-text-color-primary)">日程内容</h3>
         <el-form-item label="标题" prop="title">
           <el-input v-model="formData.title" placeholder="请输入标题" />
         </el-form-item>
@@ -30,12 +32,12 @@
         </el-form-item>
 
         <el-form-item label="颜色" prop="color">
-          <div class="flex flex-wrap gap-2 items-center">
+          <div class="flex flex-wrap items-center gap-2">
             <button
               v-for="op in colorOptions"
               :key="op.id"
               type="button"
-              class="w-8 h-8 rounded-full border-2 transition-transform hover:scale-110"
+              class="size-8 rounded-full border-2 transition-transform hover:scale-110"
               :class="formData.color === op.id ? 'border-violet-600 scale-110' : 'border-gray-300'"
               :style="{ backgroundColor: op.color }"
               :title="op.name"
@@ -45,11 +47,16 @@
           </div>
         </el-form-item>
 
-        <el-form-item label="分数" prop="score">
-          <el-input-number v-model="formData.score" :min="0" :max="100" step="1" size="small"/>
+        <el-form-item label="奖励" prop="score" class="items-center!">
+          <div class="flex items-center gap-2">
+            <el-icon color="#ef4444" :size="18">
+              <StarFilled />
+            </el-icon>
+            <el-input-number v-model="formData.score" :min="0" :max="100" step="1" size="small" />
+          </div>
         </el-form-item>
 
-        <el-form-item label="优先级" prop="priority">
+        <el-form-item label="优先级" prop="priority" class="items-center!">
           <el-radio-group v-model="formData.priority" size="small" class="flex flex-wrap">
             <el-radio-button :value="0">Ⅰ</el-radio-button>
             <el-radio-button :value="1">Ⅱ</el-radio-button>
@@ -59,42 +66,58 @@
         </el-form-item>
       </section>
 
-      <section class="schedule-form-section">
-        <h3>排期设置</h3>
-        <el-form-item label="开始时间" prop="startTs">
-          <el-date-picker
-            v-model="formData.startTs"
-            type="date"
-            placeholder="选择开始日期"
-            format="YYYY-MM-DD"
-            value-format="YYYY-MM-DD"
-            class="w-full!"
-          />
-        </el-form-item>
+      <section class="mt-4 border-t border-(--el-border-color-lighter) pt-4">
+        <h3 class="m-0 mb-3 text-sm font-semibold text-(--el-text-color-primary)">排期设置</h3>
+        <div class="flex gap-3">
+          <div class="min-w-0 flex-1 basis-0">
+            <el-form-item label="开始时间" prop="startTs" class="w-full! items-center!">
+              <el-date-picker
+                v-model="formData.startTs"
+                type="date"
+                placeholder="选择开始日期"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                class="w-full!"
+              />
+            </el-form-item>
+          </div>
+          <div class="min-w-0 flex-1 basis-0">
+            <el-form-item label="结束时间" prop="endTs" class="w-full! items-center!">
+              <el-date-picker
+                v-model="formData.endTs"
+                type="date"
+                placeholder="选择结束日期"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                class="w-full!"
+              />
+            </el-form-item>
+          </div>
+        </div>
 
-        <el-form-item label="结束时间" prop="endTs">
-          <el-date-picker
-            v-model="formData.endTs"
-            type="date"
-            placeholder="选择结束日期"
-            format="YYYY-MM-DD"
-            value-format="YYYY-MM-DD"
-            class="w-full!"
-          />
-        </el-form-item>
-
-        <el-form-item label="重复频率" prop="repeat">
-          <el-select v-model="formData.repeat" placeholder="选择重复频率" class="w-full!">
-            <el-option label="无" value="0" />
-            <el-option label="每天" value="1" />
-            <el-option label="每星期" value="2" />
-            <el-option label="每月" value="3" />
-            <el-option label="每年" value="4" />
-            <el-option label="工作日" value="5" />
-            <el-option label="每周末" value="6" />
-            <el-option label="自定义" :value="String(CUSTOM_REPEAT_ID)" />
-          </el-select>
-        </el-form-item>
+        <div class="flex gap-3">
+          <div class="min-w-0 flex-1 basis-0">
+            <el-form-item label="重复频率" prop="repeat" class="w-full! items-center!">
+              <el-select v-model="formData.repeat" placeholder="选择重复频率" class="w-full!">
+                <el-option label="无" value="0" />
+                <el-option label="每天" value="1" />
+                <el-option label="每星期" value="2" />
+                <el-option label="每月" value="3" />
+                <el-option label="每年" value="4" />
+                <el-option label="工作日" value="5" />
+                <el-option label="每周末" value="6" />
+                <el-option label="自定义" :value="String(CUSTOM_REPEAT_ID)" />
+              </el-select>
+            </el-form-item>
+          </div>
+          <div class="min-w-0 flex-1 basis-0">
+            <el-form-item label="全天" prop="allDay" class="w-full! items-center!">
+              <div class="flex min-h-8 items-center">
+                <el-switch v-model="formData.allDay" />
+              </div>
+            </el-form-item>
+          </div>
+        </div>
 
         <el-form-item
           v-if="isCustomRepeat"
@@ -133,20 +156,16 @@
             class="w-full!"
           />
         </el-form-item>
-
-        <el-form-item label="全天" prop="allDay">
-          <el-switch v-model="formData.allDay" />
-        </el-form-item>
       </section>
 
-      <section class="schedule-form-section">
-        <h3>子任务</h3>
+      <section class="mt-4 border-t border-(--el-border-color-lighter) pt-4 [&_.el-form-item:last-child]:mb-0!">
+        <h3 class="m-0 mb-3 text-sm font-semibold text-(--el-text-color-primary)">子任务</h3>
         <el-form-item label-width="0">
-          <div class="w-full">
+          <div class="w-full max-h-36 overflow-y-auto">
             <div
               v-for="(subtask, index) in formData.subtasks || []"
               :key="index"
-              class="flex items-center gap-2 p-2 mb-1 bg-gray-50 rounded"
+              class="mb-1 flex items-center gap-2 rounded bg-gray-50 p-2"
             >
               <el-input
                 v-model="subtask.name"
@@ -179,7 +198,7 @@
 <script setup lang="ts">
 import { ref, watch, computed, onMounted } from "vue";
 import { ElMessage } from "element-plus";
-import { Delete } from "@element-plus/icons-vue";
+import { Delete, StarFilled } from "@element-plus/icons-vue";
 import type { FormInstance, FormRules } from "element-plus";
 import dayjs from "dayjs";
 import { updateTodo, createTodo } from "@/api/api-todo";
@@ -444,22 +463,3 @@ onMounted(() => {
   fetchColors();
 });
 </script>
-
-<style scoped>
-.schedule-form-section + .schedule-form-section {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--el-border-color-lighter);
-}
-
-.schedule-form-section h3 {
-  margin: 0 0 12px;
-  color: var(--el-text-color-primary);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.schedule-form-section :deep(.el-form-item:last-child) {
-  margin-bottom: 0;
-}
-</style>

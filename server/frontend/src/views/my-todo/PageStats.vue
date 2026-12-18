@@ -1,6 +1,6 @@
 <template>
   <div class="p-5" v-loading="loading" element-loading-text="加载中..."
-    element-loading-background="rgba(255, 255, 255, 0.8)">
+    element-loading-background="var(--el-mask-color)">
     <el-card class="mb-0">
       <el-form :inline="true" class="flex flex-wrap gap-2">
         <el-form-item label="日期范围" class="mb-0!">
@@ -35,8 +35,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ zhaozhaoStats.taskCount }}</div>
-                    <div class="text-xs text-[#909399]">任务完成数</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ zhaozhaoStats.taskCount }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">任务完成数</div>
                   </div>
                 </div>
               </el-card>
@@ -51,8 +51,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ zhaozhaoStats.taskIncome }}</div>
-                    <div class="text-xs text-[#909399]">获得星星</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ zhaozhaoStats.taskIncome }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">获得星星</div>
                   </div>
                 </div>
               </el-card>
@@ -67,8 +67,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ zhaozhaoStats.lotteryCount }}</div>
-                    <div class="text-xs text-[#909399]">抽奖次数</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ zhaozhaoStats.lotteryCount }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">抽奖次数</div>
                   </div>
                 </div>
               </el-card>
@@ -86,8 +86,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ zhaozhaoStats.lotteryCost }}</div>
-                    <div class="text-xs text-[#909399]">抽奖花费</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ zhaozhaoStats.lotteryCost }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">抽奖花费</div>
                   </div>
                 </div>
               </el-card>
@@ -102,8 +102,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ zhaozhaoStats.exchangeCount }}</div>
-                    <div class="text-xs text-[#909399]">兑换次数</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ zhaozhaoStats.exchangeCount }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">兑换次数</div>
                   </div>
                 </div>
               </el-card>
@@ -118,8 +118,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ zhaozhaoStats.exchangeCost }}</div>
-                    <div class="text-xs text-[#909399]">兑换花费</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ zhaozhaoStats.exchangeCost }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">兑换花费</div>
                   </div>
                 </div>
               </el-card>
@@ -128,7 +128,7 @@
 
           <el-card class="mt-5">
             <template #header>
-              <div class="text-base font-bold">
+              <div class="text-base font-bold text-(--el-text-color-primary)">
                 <span>分类统计</span>
               </div>
             </template>
@@ -160,8 +160,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ cancanStats.taskCount }}</div>
-                    <div class="text-xs text-[#909399]">完成任务数</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ cancanStats.taskCount }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">完成任务数</div>
                   </div>
                 </div>
               </el-card>
@@ -176,8 +176,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ cancanStats.taskIncome }}</div>
-                    <div class="text-xs text-[#909399]">获得星星</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ cancanStats.taskIncome }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">获得星星</div>
                   </div>
                 </div>
               </el-card>
@@ -192,8 +192,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ cancanStats.lotteryCount }}</div>
-                    <div class="text-xs text-[#909399]">抽奖次数</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ cancanStats.lotteryCount }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">抽奖次数</div>
                   </div>
                 </div>
               </el-card>
@@ -211,8 +211,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ cancanStats.lotteryCost }}</div>
-                    <div class="text-xs text-[#909399]">抽奖花费</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ cancanStats.lotteryCost }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">抽奖花费</div>
                   </div>
                 </div>
               </el-card>
@@ -227,8 +227,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ cancanStats.exchangeCount }}</div>
-                    <div class="text-xs text-[#909399]">兑换次数</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ cancanStats.exchangeCount }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">兑换次数</div>
                   </div>
                 </div>
               </el-card>
@@ -243,8 +243,8 @@
                     </el-icon>
                   </div>
                   <div class="flex-1">
-                    <div class="text-lg font-bold text-[#303133] mb-0">{{ cancanStats.exchangeCost }}</div>
-                    <div class="text-xs text-[#909399]">兑换花费</div>
+                    <div class="text-lg font-bold text-(--el-text-color-primary) mb-0">{{ cancanStats.exchangeCost }}</div>
+                    <div class="text-xs text-(--el-text-color-secondary)">兑换花费</div>
                   </div>
                 </div>
               </el-card>
@@ -253,7 +253,7 @@
 
           <el-card class="mt-5">
             <template #header>
-              <div class="text-base font-bold">
+              <div class="text-base font-bold text-(--el-text-color-primary)">
                 <span>分类统计</span>
               </div>
             </template>
