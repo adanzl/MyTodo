@@ -470,7 +470,13 @@ export default defineComponent({
       if (this.globalVar!.user?.admin !== 1) return;
       const alert = await alertController.create({
         header: "日程奖励",
-        inputs: [{ type: "number", value: this.curScheduleData.score, placeholder: "奖励积分" }],
+        message: "第一栏是星星，第二栏是金币。",
+        inputs: [
+          { name: "score", type: "number", value: this.curScheduleData.score ?? 0, placeholder: "星星", min: 0,
+            attributes: { "aria-label": "星星" } },
+          { name: "coin", type: "number", value: this.curScheduleData.coin ?? 0, placeholder: "金币", min: 0,
+            attributes: { "aria-label": "金币" } },
+        ],
         buttons: [
           {
             text: "取消",
@@ -478,8 +484,16 @@ export default defineComponent({
           },
           {
             text: "确定",
-            handler: (e) => {
-              this.curScheduleData.score = parseInt(e[0]);
+            handler: (values) => {
+              const score = Number(values.score);
+              const coin = Number(values.coin);
+              if (![score, coin].every((value) => Number.isSafeInteger(value) && value >= 0)) {
+                this.toastData.text = "奖励必须是非负整数";
+                this.toastData.isOpen = true;
+                return false;
+              }
+              this.curScheduleData.score = score;
+              this.curScheduleData.coin = coin;
             },
           },
         ],

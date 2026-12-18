@@ -64,11 +64,18 @@
             trigger="btnColorSelect"
             @update:value="onColorChange"
             :value="curScheduleData.color" />
-          <ion-button @click="btnRewardClk" class="flex-1 text-base" fill="none">
-            <Icon icon="mdi:gift-outline" class="text-red-500 w-[1.2em] h-[1.2em]" slot="start" />
-            <Icon icon="mdi:star" class="text-red-500 w-[1.4em] h-[1.4em] ml-1" />
-            <span class="text-[19px]">{{ curScheduleData.score ?? 0 }}</span>
-          </ion-button>
+        </ion-item>
+        <ion-item :button="globalVar?.user?.admin === 1" :detail="globalVar?.user?.admin === 1" @click="btnRewardClk">
+          <Icon icon="mdi:gift-outline" class="text-red-500 w-6 h-6" slot="start" />
+          <ion-label>奖励</ion-label>
+          <div slot="end" class="flex items-center gap-4">
+            <span class="flex items-center gap-1">
+              <Icon icon="mdi:star" class="text-red-500 w-5 h-5" />{{ curScheduleData.score ?? 0 }}
+            </span>
+            <span class="flex items-center gap-1">
+              <Icon icon="mdi:coin" class="text-amber-500 w-5 h-5" />{{ curScheduleData.coin ?? 0 }}
+            </span>
+          </div>
         </ion-item>
       </ion-list>
       <ion-list :inset="true">
@@ -235,9 +242,13 @@
         <ion-item detail="true">
           <Icon icon="mdi:gift-outline" class="text-red-500 w-[1.6em] h-[1.6em]" slot="start" />
           <ion-label class="ml-1">总奖励</ion-label>
-          <div slot="end" class="flex items-center">
-            <Icon icon="mdi:star" class="text-red-500 h-5 w-5" />
-            <ion-label class="w-5 text-right">{{ countAllReward() }}</ion-label>
+          <div slot="end" class="flex items-center gap-4">
+            <span class="flex items-center gap-1">
+              <Icon icon="mdi:star" class="text-red-500 w-5 h-5" />{{ countAllReward() }}
+            </span>
+            <span class="flex items-center gap-1">
+              <Icon icon="mdi:coin" class="text-amber-500 w-5 h-5" />{{ curScheduleData.coin ?? 0 }}
+            </span>
           </div>
         </ion-item>
       </ion-list>

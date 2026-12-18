@@ -112,6 +112,10 @@
                               {{ countAllReward(schedule) }}
                             </p>
                           </span>
+                          <span v-if="(schedule.coin ?? 0) > 0" class="mr-1 flex items-center gap-1 text-sm">
+                            <Icon icon="mdi:coin" class="text-amber-500 w-4 h-4" />
+                            {{ schedule.coin }}
+                          </span>
                         </div>
                       </ion-label>
                       <span

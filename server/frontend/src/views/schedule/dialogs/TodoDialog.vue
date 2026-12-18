@@ -60,12 +60,16 @@
           </div>
         </el-form-item>
 
-        <el-form-item label="奖励" prop="score" class="items-center!">
-          <div class="flex items-center gap-2">
-            <el-icon color="#ef4444" :size="18">
-              <StarFilled />
-            </el-icon>
-            <el-input-number v-model="formData.score" :min="0" :max="100" step="1" size="small" />
+        <el-form-item label="奖励" class="items-center!">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div class="flex items-center gap-1.5">
+              <el-icon color="#ef4444" :size="18"><StarFilled /></el-icon>
+              <el-input-number v-model="formData.score" aria-label="星星" :min="0" :max="100" :step="1" size="small" />
+            </div>
+            <div class="flex items-center gap-1.5">
+              <el-icon color="#d97706" :size="18"><Coin /></el-icon>
+              <el-input-number v-model="formData.coin" aria-label="金币" :min="0" :precision="0" :step="1" size="small" />
+            </div>
           </div>
         </el-form-item>
 
@@ -169,6 +173,16 @@
             class="w-full!"
           />
         </el-form-item>
+        <el-form-item label="总奖励" class="items-center!">
+          <div class="flex items-center gap-4">
+            <span class="flex items-center gap-1.5">
+              <el-icon color="#ef4444" :size="18"><StarFilled /></el-icon>{{ totalStars }}
+            </span>
+            <span class="flex items-center gap-1.5">
+              <el-icon color="#d97706" :size="18"><Coin /></el-icon>{{ formData.coin ?? 0 }}
+            </span>
+          </div>
+        </el-form-item>
       </section>
 
       <section class="mt-4 border-t border-(--el-border-color-lighter) pt-4 [&_.el-form-item:last-child]:mb-0!">
@@ -222,7 +236,7 @@
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
 import { ElMessage } from "element-plus";
-import { Delete, StarFilled } from "@element-plus/icons-vue";
+import { Coin, Delete, StarFilled } from "@element-plus/icons-vue";
 import type { FormInstance, FormRules } from "element-plus";
 import dayjs from "dayjs";
 import { buildTodoContent, createTodo, editTodo, getTodo } from "@/api/api-todo";
@@ -278,6 +292,7 @@ const formData = ref<Partial<ScheduleData> & { repeat?: string | number }>({
   repeatEndTs: "",
   allDay: false,
   score: 0,
+  coin: 0,
   subtasks: [],
   userId: 0,
   color: 0,
@@ -286,6 +301,8 @@ const formData = ref<Partial<ScheduleData> & { repeat?: string | number }>({
   order: 0,
   reminder: 0,
 });
+const totalStars = computed(() => (formData.value.score ?? 0) +
+  (formData.value.subtasks ?? []).reduce((total, task) => total + (task.score ?? 0), 0));
 
 const isCustomRepeat = computed(
   () => Number(formData.value.repeat) === CUSTOM_REPEAT_ID
@@ -339,6 +356,7 @@ const resetForm = (userId?: number) => {
     repeatEndTs: "",
     allDay: false,
     score: 0,
+    coin: 0,
     subtasks: [],
     userId: userId ?? 0,
     color: colorOptions.value[0]?.id ?? 0,
@@ -374,6 +392,7 @@ const fillForm = (data: ScheduleData) => {
     repeatData,
     allDay: !!data.allDay,
     score: data.score ?? 0,
+    coin: data.coin ?? 0,
     priority: data.priority === -1 ? 0 : data.priority ?? 0,
     groupId: normalizeGroupId(data.groupId),
     subtasks: (data.subtasks ?? []).map((task) => ({ ...task, name: task.name ?? task.title ?? "" })),

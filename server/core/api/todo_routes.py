@@ -9,6 +9,9 @@ from typing import Literal
 
 from flask import Blueprint, request
 from flask.typing import ResponseReturnValue
+from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
+from flask_jwt_extended.exceptions import JWTExtendedException
+from jwt.exceptions import InvalidTokenError
 from pydantic import BaseModel, Field, model_validator
 from core.types.todo_data import ScheduleSave, ScheduleData, Subtask
 
@@ -36,6 +39,7 @@ class TodoContent(BaseModel):
     groupId: int
     order: int
     score: int
+    coin: int | None = Field(default=None, ge=0)
     subtasks: list[TodoSubtaskContent]
 
 
@@ -61,6 +65,12 @@ class TodoEdit(BaseModel):
         if (self.scope is None) != (self.content is None):
             raise ValueError('scope and content must be provided together')
         return self
+
+
+def _todo_actor() -> dict:
+    verify_jwt_in_request(optional=True)
+    actor = get_jwt_identity()
+    return actor if isinstance(actor, dict) else {}
 
 
 @todo_bp.route('/todo/calendar', methods=['GET'])
@@ -160,6 +170,12 @@ def create_todo() -> ResponseReturnValue:
             order_val = 0
         schedule_data.order = int(order_val) if order_val is not None else 0
         schedule_data.score = json_data.get('score')
+        coin = json_data.get('coin', 0)
+        if type(coin) is not int or coin < 0:
+            return _err('金币奖励必须是非负整数')
+        if coin and _todo_actor().get('admin') != 1:
+            return _err('只有管理员可以设置金币奖励')
+        schedule_data.coin = coin
         schedule_data.userId = json_data.get('userId') or json_data.get('user_id')
         if not schedule_data.userId:
             return _err('userId is required')
@@ -172,6 +188,8 @@ def create_todo() -> ResponseReturnValue:
 
         result = todo_mgr.create_todo(schedule_data)
         return result
+    except (JWTExtendedException, InvalidTokenError):
+        return _err('unauthorized'), 401
     except Exception as e:
         log.error(f"[TodoRoutes] 创建日程异常: {e}", exc_info=True)
         return _err(f'error: {str(e)}')
@@ -238,8 +256,11 @@ def update_todo() -> ResponseReturnValue:
             from core.types.todo_data import Subtask
             schedule_data.subtasks = [Subtask.from_dict(st) for st in subtasks_raw]
 
-        result = todo_mgr.update_todo(todo_id=todo_id, schedule_data=schedule_data)
+        result = todo_mgr.update_todo(todo_id=todo_id, schedule_data=schedule_data,
+                                      can_edit_coin=_todo_actor().get('admin') == 1)
         return result
+    except (JWTExtendedException, InvalidTokenError):
+        return _err('unauthorized'), 401
     except Exception as e:
         log.error(f"[TodoRoutes] 更新日程异常: {e}", exc_info=True)
         return _err(f'error: {str(e)}')
@@ -257,6 +278,7 @@ def edit_todo() -> ResponseReturnValue:
         scope=edit.scope,
         content=edit.content.model_dump() if edit.content is not None else None,
         timing=edit.timing.model_dump(mode='json', exclude_unset=True),
+        can_edit_coin=_todo_actor().get('admin') == 1,
     )
 
 
@@ -282,13 +304,17 @@ def save_todo() -> ResponseReturnValue:
     try:
         json_data = read_json_from_request()
         schedule_id = json_data.get('schedule_id')
-        date = json_data.get('date')
-        if schedule_id is None or date is None:
+        selected_date = json_data.get('date')
+        if schedule_id is None or selected_date is None:
             return _err('schedule_id or date are required')
+        try:
+            save_date = date.fromisoformat(selected_date).isoformat()
+        except (TypeError, ValueError):
+            return _err('date must be a valid YYYY-MM-DD date')
         # 构建 ScheduleSave 对象
         schedule_save = ScheduleSave()
         schedule_save.scheduleId = schedule_id
-        schedule_save.date = date
+        schedule_save.date = save_date
         if 'state' in json_data:
             schedule_save.state = json_data.get('state', 0)
             schedule_save.update_state = True
@@ -328,8 +354,11 @@ def save_todo() -> ResponseReturnValue:
         if schedule_save.scheduleId is None or not schedule_save.date:
             return _err('schedule_id and date are required')
 
-        result = todo_mgr.save_todo(schedule_save)
+        actor = _todo_actor() if schedule_save.update_state else {}
+        result = todo_mgr.save_todo(schedule_save, actor=actor)
         return result
+    except (JWTExtendedException, InvalidTokenError):
+        return _err('unauthorized'), 401
     except Exception as e:
         log.error(f"[TodoRoutes] 保存日程状态异常: {e}", exc_info=True)
         return _err(f'error: {str(e)}')

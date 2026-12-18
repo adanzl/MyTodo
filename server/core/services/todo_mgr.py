@@ -308,6 +308,7 @@ class TodoMgr:
                 'group_id': schedule_data.groupId,
                 'order_idx': schedule_data.order,
                 'score': schedule_data.score,
+                'coin': schedule_data.coin or 0,
                 'subtasks': serialize_object_list(schedule_data.subtasks),
                 'user_id': schedule_data.userId
             }
@@ -354,11 +355,18 @@ class TodoMgr:
             log.error(f"[TodoMgr] 获取日程详情异常: {e}", exc_info=True)
             return {"code": -1, "msg": f'error: {str(e)}'}
 
-    def update_todo(self, todo_id: int, schedule_data: ScheduleData) -> Dict[str, Any]:
+    def update_todo(self, todo_id: int, schedule_data: ScheduleData, can_edit_coin: bool = False) -> Dict[str, Any]:
         """
         更新日程模板，不处理存档。只更新传入的非空字段。
         """
         try:
+            if not can_edit_coin:
+                db_obj.session.execute(text('BEGIN IMMEDIATE'))
+                schedule = db_obj.session.execute(text('SELECT coin FROM t_schedule WHERE id = :id'),
+                                                  {'id': todo_id}).mappings().first()
+                if schedule is not None and self._has_coin_settings(todo_id, schedule.get('coin')):
+                    db_obj.session.rollback()
+                    return {'code': -1, 'msg': '有金币奖励的日程须由管理员更新模板'}
             db_data: Dict[str, Any] = {'id': todo_id}
 
             def _set(key: str, value: Any, *, default=None) -> None:
@@ -391,18 +399,40 @@ class TodoMgr:
                 log.error(f"[TodoMgr] 更新日程失败: {result.get('msg')}")
             return result
         except Exception as e:
+            db_obj.session.rollback()
             log.error(f"[TodoMgr] 更新日程异常: {e}", exc_info=True)
             return {"code": -1, "msg": f'error: {str(e)}'}
 
     def edit_todo(self, todo_id: int, date: str, scope: Optional[str], content: Optional[dict],
-                  timing: dict) -> Dict[str, Any]:
+                  timing: dict, can_edit_coin: bool = False) -> Dict[str, Any]:
         """保存日期范围内的内容，并在同一事务内应用独立的模板排期修改。"""
         session = db_obj.session
         try:
             session.execute(text("BEGIN IMMEDIATE"))
-            if session.execute(text("SELECT id FROM t_schedule WHERE id = :id"), {'id': todo_id}).scalar() is None:
+            schedule = session.execute(text("SELECT * FROM t_schedule WHERE id = :id"), {'id': todo_id}).mappings().first()
+            if schedule is None:
                 session.rollback()
                 return {'code': -1, 'msg': '日程不存在'}
+
+            if timing and not can_edit_coin and self._has_coin_settings(todo_id, schedule.get('coin')):
+                session.rollback()
+                return {'code': -1, 'msg': '有金币奖励的日程须由管理员更新排期'}
+
+            if content is not None:
+                version = self._content_at(todo_id, date)
+                series_coin = (version or {}).get('coin')
+                if series_coin is None:
+                    series_coin = schedule.get('coin')
+                current_coin = ScheduleData.from_db_rows(schedule, self._save_row(todo_id, date), version).coin or 0
+                coin = content.get('coin')
+                if coin is None:
+                    coin = current_coin
+                if not can_edit_coin and (
+                    coin != current_coin or (scope == 'future' and self._has_coin_settings(todo_id, series_coin, date))
+                ):
+                    session.rollback()
+                    return {'code': -1, 'msg': '只有管理员可以设置金币奖励'}
+                content = {**content, 'coin': coin}
 
             params = {'id': todo_id, 'date': date, 'content': self._json_db_value(content)}
             if scope == 'future':
@@ -467,7 +497,21 @@ class TodoMgr:
             log.error(f"[TodoMgr] 删除日程异常: {e}", exc_info=True)
             return {'code': -1, 'msg': f'error: {e}'}
 
-    def save_todo(self, schedule_save: ScheduleSave) -> Dict[str, Any]:
+    @staticmethod
+    def _has_coin_settings(todo_id: int, default_coin: Optional[int], date: str = '') -> bool:
+        if default_coin:
+            return True
+        return bool(db_obj.session.execute(text("""
+            SELECT 1 FROM t_schedule_content_version
+            WHERE schedule_id = :id AND effective_date >= :date AND json_extract(content, '$.coin') > 0
+            UNION ALL
+            SELECT 1 FROM t_schedule_save
+            WHERE schedule_id = :id AND date >= :date
+              AND CASE WHEN json_valid(schedule_override) THEN json_extract(schedule_override, '$.coin') END > 0
+            LIMIT 1
+        """), {'id': todo_id, 'date': date}).scalar())
+
+    def save_todo(self, schedule_save: ScheduleSave, actor: Optional[dict] = None) -> Dict[str, Any]:
         """只写请求中提供的存档字段，积分与完成状态在同一事务提交。"""
         session = db_obj.session
         try:
@@ -491,20 +535,46 @@ class TodoMgr:
                 values['subtasks'] = serialize_data({**saved_subtasks, **schedule_save.subtask_state_changes})
             if schedule_save.update_schedule_override:
                 override = schedule_save.scheduleOverride
-                values['schedule_override'] = self._json_db_value(override.to_override_dict(
-                    include_subtasks=override.override_subtasks_provided) if override else None)
+                previous_override = json.loads((existing or {}).get('schedule_override') or '{}') or {}
+                existing_coin = previous_override.get('coin')
+                if override is not None:
+                    override.coin = existing_coin
+                    override_data = override.to_override_dict(include_subtasks=override.override_subtasks_provided)
+                else:
+                    override_data = {'coin': existing_coin} if existing_coin is not None else None
+                values['schedule_override'] = self._json_db_value(override_data)
 
             new_state = values.get('state', old_state)
+            delta = coin_delta = 0
             if new_state != old_state:
+                save_row = {**(existing or {}), **values}
+                content_version = self._content_at(schedule_save.scheduleId, schedule_save.date)
+                effective = ScheduleData.from_db_rows(schedule_row, save_row, content_version)
                 if new_state == 1:
-                    save_row = {**(existing or {}), **values}
-                    content_version = self._content_at(schedule_save.scheduleId, schedule_save.date)
-                    earned = ScheduleData.from_db_rows(schedule_row, save_row, content_version).score or 0
-                    delta = max(0, earned)
+                    delta = max(0, effective.score or 0)
+                    coin_delta = max(0, effective.coin or 0)
                     values['score'] = delta
+                    values['coin'] = coin_delta
                 else:
                     delta = -((existing or {}).get('score') or 0)
+                    coin_delta = -((existing or {}).get('coin') or 0)
                     values['score'] = 0
+                    values['coin'] = 0
+                if coin_delta:
+                    actor = actor or {}
+                    if actor.get('id') != schedule_row['user_id'] and actor.get('admin') != 1:
+                        raise ValueError('无权记录该日程的金币奖励')
+                    target_date = datetime.strptime(schedule_save.date, '%Y-%m-%d')
+                    if actor.get('admin') != 1 and not 0 <= (datetime.now().date() - target_date.date()).days <= 1:
+                        raise ValueError('只能修改今天或昨天的金币奖励')
+                    if coin_delta > 0 and not self._should_show_on_date(schedule_row, target_date):
+                        raise ValueError('该日期没有安排此日程')
+                    action = 'schedule_reward' if coin_delta > 0 else 'schedule_reward_revoke'
+                    label = '日程奖励' if coin_delta > 0 else '撤销日程奖励'
+                    db_mgr.record_coin_change(schedule_row['user_id'], coin_delta, action,
+                                              f'{label} · {schedule_save.date} · {effective.title}',
+                                              out_key=f'{schedule_save.scheduleId}:{schedule_save.date}',
+                                              require_balance=True)
                 if delta:
                     session.execute(text("UPDATE t_user SET score = MAX(0, COALESCE(score, 0) + :delta) WHERE id = :id"),
                                     {'delta': delta, 'id': schedule_row['user_id']})
@@ -523,7 +593,10 @@ class TodoMgr:
                 result = session.execute(text(f"INSERT INTO t_schedule_save ({columns}) VALUES ({placeholders})"), values)
                 save_id = result.lastrowid
             session.commit()
-            return {'code': 0, 'msg': 'ok', 'data': save_id}
+            return {'code': 0, 'msg': 'ok', 'data': save_id, 'reward': {'score': delta, 'coin': coin_delta}}
+        except ValueError as e:
+            session.rollback()
+            return {'code': -1, 'msg': str(e)}
         except Exception as e:
             session.rollback()
             log.error(f"[TodoMgr] 保存日程状态异常: {e}", exc_info=True)

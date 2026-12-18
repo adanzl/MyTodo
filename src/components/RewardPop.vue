@@ -12,6 +12,10 @@
         <div class="ml-2">{{ current?.value }}</div>
       </div>
     </div>
+    <div v-else-if="current?.rewardType === 'coin'" class="flex flex-col h-full items-center justify-center gap-3">
+      <Icon icon="mdi:coin" class="text-amber-500 w-16 h-16" />
+      <div class="font-bold text-[30px]">{{ current.value }}</div>
+    </div>
     <div class="flex flex-col h-full items-center justify-center gap-2" v-else>
       <img :src="rewardImgUrl" class="max-w-[50%] max-h-[50%] object-contain" alt="" />
       <div class="font-bold text-[30px] flex items-center">

@@ -104,6 +104,7 @@ export function buildScheduleOverridePayload(data: ScheduleData): ScheduleOverri
     groupId: data.groupId ?? -1,
     order: data.order ?? 0,
     score: data.score ?? 0,
+    coin: data.coin ?? 0,
     subtasks: [...(data.subtasks ?? [])]
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id - b.id)
       .map((st) => ({
@@ -178,14 +179,17 @@ function serializeScheduleSave(scheduleSave: TodoSavePayload): Record<string, un
  * 保存待办事项（创建或更新）
  * @param scheduleSave - 待保存的待办数据（包含ID则为更新，否则为创建）
  */
-export async function saveTodo(scheduleSave: TodoSavePayload): Promise<void> {
-  const rsp = await apiClient.post<ApiResponse<unknown>>(
+export type TodoReward = { score: number; coin: number };
+
+export async function saveTodo(scheduleSave: TodoSavePayload): Promise<TodoReward | undefined> {
+  const rsp = await apiClient.post<ApiResponse<number> & { reward?: TodoReward }>(
     "/todo/save",
     serializeScheduleSave(scheduleSave)
   );
   if (rsp.data.code !== 0) {
     throw new Error(rsp.data.msg);
   }
+  return rsp.data.reward;
 }
 
 /**

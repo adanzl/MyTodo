@@ -14,6 +14,7 @@ export interface ScheduleData {
   repeatData?: Record<string, unknown>;
   repeatEndTs: string;
   score?: number;
+  coin?: number;
   color?: number;
   priority?: number;
   groupId?: number;
@@ -37,6 +38,7 @@ export function buildTodoContent(data: Partial<ScheduleData>) {
     groupId: data.groupId ?? -1,
     order: data.order ?? 0,
     score: data.score ?? 0,
+    coin: data.coin ?? 0,
     subtasks: (data.subtasks ?? []).map((task) => ({
       id: task.id,
       name: task.name ?? task.title ?? "",

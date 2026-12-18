@@ -5,7 +5,8 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Union, cast
 
 from flask import Flask
-from sqlalchemy import Date, DateTime, MetaData, Table, func, inspect, select, text
+from sqlalchemy import Date, DateTime, MetaData, Table, func, inspect, select, text, update
+from sqlalchemy.engine import Connection
 
 from core.config import app_logger, config
 from core.config.const import (DB_CODE_ERROR, DB_CODE_ERROR_RUNTIME, DB_CODE_SUCCESS)
@@ -29,6 +30,14 @@ CREATE TABLE IF NOT EXISTS t_schedule_content_version (
     PRIMARY KEY (schedule_id, effective_date)
 )
 """
+
+
+def ensure_schedule_schema(connection: Connection) -> None:
+    connection.execute(text(SCHEDULE_CONTENT_VERSION_DDL))
+    inspector = inspect(connection)
+    for table in ('t_schedule', 't_schedule_save'):
+        if inspector.has_table(table) and 'coin' not in {column['name'] for column in inspector.get_columns(table)}:
+            connection.execute(text(f'ALTER TABLE {table} ADD COLUMN coin INTEGER NOT NULL DEFAULT 0'))
 
 
 def _clone_sqlite_ddl(sql: str, source_table: str, target_table: str) -> str:
@@ -113,7 +122,8 @@ class DbMgr:
         with app.app_context():
             self.ensure_t_coin_history_table()
             with db_obj.engine.begin() as connection:
-                connection.execute(text(SCHEDULE_CONTENT_VERSION_DDL))
+                connection.execute(text('BEGIN IMMEDIATE'))
+                ensure_schedule_schema(connection)
 
     def playlist_operation(self, operation, *args, **kwargs):
         from core.db import playlist_store
@@ -432,33 +442,35 @@ class DbMgr:
     ) -> Dict[str, Any]:
         """为用户增加或扣除金币，并记录历史。"""
         try:
-            user = db_obj.session.get(User, user_id)
-            if not user:
-                return {"code": DB_CODE_ERROR_RUNTIME, "msg": f"用户不存在: {user_id}"}
-
-            pre_coin = user.coin
-            cur_coin = pre_coin + int(value)
-
-            coin_history = CoinHistory()
-            coin_history.user_id = user_id
-            coin_history.value = value
-            coin_history.action = action
-            coin_history.pre_value = pre_coin
-            coin_history.current = cur_coin
-            coin_history.msg = msg if msg else ''
-            coin_history.dt = fmt_ts()
-            coin_history.out_key = out_key
-
-            user.coin = cur_coin
-
-            db_obj.session.add(coin_history)
+            cur_coin = self.record_coin_change(user_id, int(value), action, msg, out_key)
             db_obj.session.commit()
             return {"code": DB_CODE_SUCCESS, "msg": "ok", "data": cur_coin}
+        except ValueError as e:
+            db_obj.session.rollback()
+            return {"code": DB_CODE_ERROR_RUNTIME, "msg": str(e)}
         except Exception as e:
             db_obj.session.rollback()
             log.error(e)
             traceback.print_exc()
             return {"code": DB_CODE_ERROR, "msg": f'error: {str(e)}'}
+
+    def record_coin_change(self, user_id: int, value: int, action: str, msg: Optional[str],
+                           out_key: Optional[str] = None, *, require_balance: bool = False) -> int:
+        """更新余额和流水，由调用方提交事务。"""
+        session = db_obj.session
+        balance = func.coalesce(User.coin, 0)
+        change = update(User).where(User.id == user_id)
+        if require_balance and value < 0:
+            change = change.where(balance >= -value)
+        result = session.execute(change.values(coin=balance + value).execution_options(synchronize_session=False))
+        current = session.scalar(select(User.coin).where(User.id == user_id))
+        if current is None:
+            raise ValueError(f'用户不存在: {user_id}')
+        if result.rowcount != 1:
+            raise ValueError('金币余额不足，无法撤销完成')
+        session.add(CoinHistory(user_id=user_id, value=value, action=action, pre_value=current - value,
+                                current=current, msg=msg or '', dt=fmt_ts(), out_key=out_key))
+        return current
 
     def del_data(self, table: str, id: int) -> Dict[str, Any]:
         """从指定表删除一条数据。"""

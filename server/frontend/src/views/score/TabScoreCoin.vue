@@ -5,6 +5,8 @@
         <el-option label="全部" value="" />
         <el-option label="PC管理" value="pcAdmin" />
         <el-option label="App管理" value="appAdmin" />
+        <el-option label="日程奖励" value="schedule_reward" />
+        <el-option label="撤销日程奖励" value="schedule_reward_revoke" />
       </el-select>
       <el-radio-group size="small" v-model="selectedUserId" @change="onUserChange">
         <el-radio-button v-for="item in userList" :key="item.id" :value="item.id">
@@ -24,7 +26,11 @@
           </template>
         </template>
       </el-table-column>
-      <el-table-column label="Action" prop="action" width="100"> </el-table-column>
+      <el-table-column label="Action" prop="action" width="110">
+        <template #default="{ row }">
+          {{ actionLabels[row.action] ?? row.action }}
+        </template>
+      </el-table-column>
       <el-table-column label="Date" prop="dt" width="180"> </el-table-column>
       <el-table-column label="Pre" prop="pre_value" width="80"> </el-table-column>
       <el-table-column label="Value" width="70">
@@ -66,6 +72,10 @@ interface UserWithAll extends User {
 }
 
 const PAGE_SIZE = 15;
+const actionLabels: Record<string, string> = {
+  schedule_reward: "日程奖励",
+  schedule_reward_revoke: "撤销日程奖励",
+};
 
 const userStore = useUserStore();
 const storeUserList = computed(() => userStore.userList);

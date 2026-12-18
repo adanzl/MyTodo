@@ -59,6 +59,7 @@ class ScheduleData:
         self.groupId: int = -1  # 分组ID
         self.order: int = 0  # 排序序号
         self.score: Optional[int] = None  # 积分
+        self.coin: Optional[int] = None  # 日程奖励金币
         self.subtasks: list[Subtask] = []  # 子任务列表
         self.userId: Optional[int] = None  # 用户ID
         # 请求体是否在 schedule_override 中显式携带 subtasks（含空列表）
@@ -67,6 +68,7 @@ class ScheduleData:
         # 完成状态字段（来自 t_schedule_save）
         self.state: int = 0  # 完成状态：0-未完成，1-已完成
         self.saveScore: Optional[int] = None  # 实际获得积分
+        self.saveCoin: int = 0  # 实际获得金币
 
     @classmethod
     def from_db_rows(cls, schedule_row: dict, save_row: Optional[dict] = None,
@@ -88,6 +90,7 @@ class ScheduleData:
         instance.groupId = schedule_row.get('group_id', -1) if schedule_row.get('group_id') is not None else -1
         instance.order = schedule_row.get('order_idx', 0) if schedule_row.get('order_idx') is not None else 0
         instance.score = schedule_row.get('score')
+        instance.coin = schedule_row.get('coin') or 0
 
         # 解析子任务列表
         subtasks_raw = json.loads(schedule_row['subtasks']) if schedule_row.get('subtasks') else []
@@ -101,6 +104,7 @@ class ScheduleData:
         if save_row:
             instance.state = save_row.get('state', 0) if save_row.get('state') is not None else 0
             instance.saveScore = save_row.get('score')
+            instance.saveCoin = save_row.get('coin') or 0
 
             # 应用覆盖字段
             override_data = json.loads(save_row['schedule_override']) if save_row.get('schedule_override') else None
@@ -133,6 +137,8 @@ class ScheduleData:
             self.order = override_data['order']
         if override_data.get('score') is not None:
             self.score = override_data['score']
+        if override_data.get('coin') is not None:
+            self.coin = override_data['coin']
         if override_data.get('subtasks') is not None:
             # 解析覆盖的子任务列表
             override_subtasks_raw = override_data['subtasks']
@@ -155,6 +161,8 @@ class ScheduleData:
         }
         if self.score is not None:
             data['score'] = self.score
+        if self.coin is not None:
+            data['coin'] = self.coin
         if include_subtasks:
             data['subtasks'] = [st.to_dict() for st in self.subtasks]
         return data
@@ -176,10 +184,12 @@ class ScheduleData:
             'groupId': self.groupId,
             'order': self.order,
             'score': self.score,
+            'coin': self.coin,
             'subtasks': [st.to_dict() for st in self.subtasks],
             'userId': self.userId,
             'state': self.state,
-            'saveScore': self.saveScore
+            'saveScore': self.saveScore,
+            'saveCoin': self.saveCoin,
         }
 
 

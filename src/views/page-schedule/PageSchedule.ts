@@ -22,6 +22,7 @@ import {
   createTodo,
   deleteTodo,
   saveTodo,
+  type TodoReward,
   type TodoSavePayload,
 } from "@/api/api-todo";
 import { getUserInfo } from "@/api/api-user";
@@ -482,6 +483,19 @@ export default defineComponent({
         }, 100);
       },
     };
+    const showScheduleReward = (reward?: TodoReward) => {
+      if (!reward) return;
+      const rewardList = [];
+      if (reward.score > 0) rewardList.push({ rewardType: "points", value: String(reward.score) });
+      if (reward.coin > 0) rewardList.push({ rewardType: "coin", value: String(reward.coin) });
+      if (rewardList.length > 1) EventBus.$emit(C_EVENT.REWARD_LIST, { rewardList });
+      else if (rewardList.length === 1) EventBus.$emit(C_EVENT.REWARD, rewardList[0]);
+      if (reward.score || reward.coin) EventBus.$emit(C_EVENT.UPDATE_USER_INFO);
+    };
+
+    const scheduleSaveError = (error: unknown, fallback: string) =>
+      error instanceof Error && error.message.includes("金币") ? error.message : fallback;
+
     // ========== 日程列表 ===========
     const scheduleListMethod = {
       onScheduleListScroll: (event: any) => {
@@ -607,7 +621,7 @@ export default defineComponent({
               schedule_id: schedule.id,
               state: newState,
             };
-            await saveTodo(scheduleSave);
+            const reward = await saveTodo(scheduleSave);
             
             // 重新排序当前日期的事件列表
             if (day.events) {
@@ -616,23 +630,13 @@ export default defineComponent({
               refData.selectedDate.value!.events = [...day.events];
             }
             
-            // 如果从未完成变为完成，且有积分，触发奖励事件
-            if (oldState === 0 && newState === 1 && schedule.score && schedule.score > 0) {
-              EventBus.$emit(C_EVENT.REWARD, {
-                rewardType: 'points',
-                value: schedule.score,
-              });
-            }
-            // 重新加载用户信息以更新积分显示
-            getUserInfo(refData.user.value.id).then((userInfo: any) => {
-              refData.user.value = { ...refData.user.value, ...userInfo };
-            });
+            showScheduleReward(reward);
           } catch (err) {
             console.error('[PageSchedule] 更新日程状态失败:', err);
             // 失败则回滚
             schedule.state = oldState;
             refData.toastData.value.isOpen = true;
-            refData.toastData.value.text = '更新状态失败';
+            refData.toastData.value.text = scheduleSaveError(err, '更新状态失败');
           }
         }
       },
@@ -738,7 +742,9 @@ export default defineComponent({
             if (changes.length) {
               completion.subtask_state_changes = Object.fromEntries(changes.map((task) => [task.id, task.state ?? 0]));
             }
-            if (completion.state !== undefined || completion.subtask_state_changes) await saveTodo(completion);
+            if (completion.state !== undefined || completion.subtask_state_changes) {
+              showScheduleReward(await saveTodo(completion));
+            }
           }
 
           // 刷新显示
@@ -746,7 +752,7 @@ export default defineComponent({
         } catch (err) {
           console.error('[PageSchedule] 保存日程失败:', err);
           refData.toastData.value.isOpen = true;
-          refData.toastData.value.text = '保存失败';
+          refData.toastData.value.text = scheduleSaveError(err, '保存失败');
         }
       },
     };

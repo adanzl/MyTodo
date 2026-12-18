@@ -82,10 +82,13 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column label="奖励" width="60" align="center">
+      <el-table-column label="星星" width="60" align="center">
         <template #default="{ row }">
           {{ row.score ?? "-" }}
         </template>
+      </el-table-column>
+      <el-table-column label="金币" width="60" align="center">
+        <template #default="{ row }">{{ row.coin ?? 0 }}</template>
       </el-table-column>
       <el-table-column label="子任务" width="80" align="center">
         <template #default="{ row }">

@@ -69,9 +69,11 @@ export class ScheduleData {
   groupId? = -1; // 分组id
   order? = 0; // 排序 数字越大越靠后
   score?: number; // 积分
+  coin?: number = 0; // 金币奖励
   subtasks: Subtask[] = []; // 子任务列表
   state?: number = 0; // 完成状态：0-未完成，1-已完成
   saveScore?: number; // 通过这个任务获得的积分
+  saveCoin?: number; // 当天实际获得的金币
   userId: number = -1; // 所属用户id
   static Copy(o: ScheduleData): ScheduleData {
     const ret = JSON.parse(JSON.stringify(o));
@@ -100,6 +102,7 @@ export type ScheduleOverridePayload = {
   groupId?: number;
   order?: number;
   score?: number;
+  coin?: number;
   subtasks?: Array<Omit<Subtask, "state" | "score"> & { score?: number | null }>;
 };
 

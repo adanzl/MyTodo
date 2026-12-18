@@ -26,6 +26,10 @@
               <span class="ml-1">{{ item.value }}</span>
             </div>
           </div>
+          <div v-else-if="item.rewardType === 'coin'" class="flex flex-col items-center gap-3">
+            <Icon icon="mdi:coin" class="text-amber-500 w-12 h-12" />
+            <div class="text-xl font-bold text-gray-800 text-center mt-2">{{ item.value }}</div>
+          </div>
           <!-- 礼品类型 -->
           <div v-else class="flex flex-col items-center gap-2">
             <img
@@ -55,7 +59,7 @@ import { getPicDisplayUrl } from "@/api/api-pic";
 
 interface RewardItem {
     value: string;
-    rewardType: string; // 'points' or 'gift'
+    rewardType: string; // 'points', 'coin' or 'gift'
     img?: string;
 }
 
