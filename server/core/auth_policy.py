@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import json
+
 # 必须始终要求 JWT 的路径（归一化后的形态）。
 # 不受 AUTH_WHITELIST_ALL_API 与 AUTH_API_WHITELIST* 影响。
 ALWAYS_AUTH_PATHS: frozenset[str] = frozenset({
@@ -47,3 +49,20 @@ def normalize_path(path: str) -> str:
 def always_requires_auth(path: str) -> bool:
     """该路径是否必须始终走 JWT 验证（不受全局白名单开关影响）。"""
     return normalize_path(path) in ALWAYS_AUTH_PATHS
+
+
+def serialize_jwt_identity(identity: object) -> str | None:
+    """将登录身份序列化为 JWT 要求的字符串 subject。"""
+    if isinstance(identity, dict):
+        return json.dumps(identity, sort_keys=True)
+    return str(identity) if identity is not None else None
+
+
+def parse_jwt_identity(identity: object) -> dict:
+    """还原已验证的 JWT subject 中的用户身份。"""
+    if isinstance(identity, str):
+        try:
+            identity = json.loads(identity)
+        except json.JSONDecodeError:
+            return {}
+    return identity if isinstance(identity, dict) else {}

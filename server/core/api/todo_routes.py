@@ -15,6 +15,7 @@ from jwt.exceptions import InvalidTokenError
 from pydantic import BaseModel, Field, model_validator
 from core.types.todo_data import ScheduleSave, ScheduleData, Subtask
 
+from core.auth_policy import parse_jwt_identity
 from core.config import app_logger
 from core.services.todo_mgr import todo_mgr
 from core.tools.validation import parse_with_model
@@ -69,8 +70,7 @@ class TodoEdit(BaseModel):
 
 def _todo_actor() -> dict:
     verify_jwt_in_request(optional=True)
-    actor = get_jwt_identity()
-    return actor if isinstance(actor, dict) else {}
+    return parse_jwt_identity(get_jwt_identity())
 
 
 @todo_bp.route('/todo/calendar', methods=['GET'])

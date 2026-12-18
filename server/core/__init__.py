@@ -1,9 +1,8 @@
 from core.models import *
 import time
 import os
-import json
 from core.config import config, app_logger, access_logger
-from core.auth_policy import always_requires_auth
+from core.auth_policy import always_requires_auth, serialize_jwt_identity
 from core.services.scheduler_mgr import scheduler_mgr
 from core.db.db_mgr import db_mgr
 from core.db import rds_mgr
@@ -177,11 +176,7 @@ def create_app():
         return jsonify({'code': -1, 'msg': 'token已过期，请重新登录'}), 401
 
     # flask-jwt-extended 4.x 要求 JWT 的 sub 为字符串，auth_routes 中 identity 为 dict，需序列化
-    @jwt.user_identity_loader
-    def _user_identity_loader(identity):
-        if isinstance(identity, dict):
-            return json.dumps(identity, sort_keys=True)
-        return str(identity) if identity is not None else None
+    jwt.user_identity_loader(serialize_jwt_identity)
 
     def _parse_csv(raw: str) -> list[str]:
         return [x.strip() for x in (raw or '').split(',') if x.strip()]

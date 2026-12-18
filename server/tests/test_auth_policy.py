@@ -5,7 +5,12 @@
 放行，没有任何报错。所以这里把「必须鉴权」和「必须免鉴权」两侧都锁住。
 """
 
-from core.auth_policy import ALWAYS_AUTH_PATHS, always_requires_auth, normalize_path
+import pytest
+from flask import Flask
+from flask_jwt_extended import JWTManager, create_access_token, get_jwt_identity, verify_jwt_in_request
+
+from core.auth_policy import (ALWAYS_AUTH_PATHS, always_requires_auth, normalize_path,
+                              parse_jwt_identity, serialize_jwt_identity)
 
 
 class TestNormalizePath:
@@ -66,3 +71,23 @@ class TestAlwaysRequiresAuth:
     def test_policy_contents_are_explicit(self):
         """内容显式列出，避免有人无意间放宽。"""
         assert ALWAYS_AUTH_PATHS == frozenset({'/getAll', '/pic/delete', '/pic/upload', '/todo/edit'})
+
+
+@pytest.mark.parametrize('admin', [0, 1])
+def test_jwt_identity_round_trips_with_production_serializer(admin):
+    app = Flask(__name__)
+    app.config['JWT_SECRET_KEY'] = 'synthetic-identity-test-secret-key'
+    JWTManager(app).user_identity_loader(serialize_jwt_identity)
+    actor = {'id': 1, 'name': 'Synthetic', 'admin': admin}
+    with app.app_context():
+        token = create_access_token(identity=actor)
+    with app.test_request_context(headers={'Authorization': f'Bearer {token}'}):
+        verify_jwt_in_request()
+        subject = get_jwt_identity()
+        assert isinstance(subject, str)
+        assert parse_jwt_identity(subject) == actor
+
+
+@pytest.mark.parametrize('identity', [None, 'not JSON', '1', '[]'])
+def test_non_object_subject_has_no_actor(identity):
+    assert parse_jwt_identity(identity) == {}
