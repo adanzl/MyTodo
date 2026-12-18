@@ -11,149 +11,158 @@
       :rules="rules"
       label-width="100px"
     >
-      <el-form-item label="标题" prop="title">
-        <el-input v-model="formData.title" placeholder="请输入标题" />
-      </el-form-item>
+      <section class="schedule-form-section">
+        <h3>日程内容</h3>
+        <el-form-item label="标题" prop="title">
+          <el-input v-model="formData.title" placeholder="请输入标题" />
+        </el-form-item>
 
-      <el-form-item label="开始时间" prop="startTs">
-        <el-date-picker
-          v-model="formData.startTs"
-          type="date"
-          placeholder="选择开始日期"
-          format="YYYY-MM-DD"
-          value-format="YYYY-MM-DD"
-          class="w-full!"
-        />
-      </el-form-item>
-
-      <el-form-item label="结束时间" prop="endTs">
-        <el-date-picker
-          v-model="formData.endTs"
-          type="date"
-          placeholder="选择结束日期"
-          format="YYYY-MM-DD"
-          value-format="YYYY-MM-DD"
-          class="w-full!"
-        />
-      </el-form-item>
-
-      <el-form-item label="重复频率" prop="repeat">
-        <el-select v-model="formData.repeat" placeholder="选择重复频率" class="w-full!">
-          <el-option label="无" value="0" />
-          <el-option label="每天" value="1" />
-          <el-option label="每星期" value="2" />
-          <el-option label="每月" value="3" />
-          <el-option label="每年" value="4" />
-          <el-option label="工作日" value="5" />
-          <el-option label="每周末" value="6" />
-          <el-option label="自定义" :value="String(CUSTOM_REPEAT_ID)" />
-        </el-select>
-      </el-form-item>
-
-      <el-form-item
-        v-if="isCustomRepeat"
-        label="自定义日期"
-        prop="customWeekdays"
-      >
-        <div class="w-full">
-          <el-checkbox-group v-model="customWeekdays" class="flex flex-wrap gap-x-3 gap-y-1">
-            <el-checkbox
-              v-for="(label, idx) in WEEK"
-              :key="idx"
-              :value="idx"
-              :label="idx"
+        <el-form-item label="分类" prop="groupId">
+          <el-radio-group v-model="formData.groupId" size="small" class="flex flex-wrap">
+            <el-radio-button
+              v-for="op in GroupOptions"
+              :key="op.id"
+              :value="op.id"
             >
-              {{ label }}
-            </el-checkbox>
-          </el-checkbox-group>
-          <p v-if="customWeekdays.length" class="mt-1 text-xs text-gray-400">
-            {{ buildCustomRepeatLabel({ week: customWeekdays }) }}
-          </p>
-          <p v-else class="mt-1 text-xs text-gray-400">请选择自定义重复的日期</p>
-        </div>
-      </el-form-item>
+              {{ op.label }}
+            </el-radio-button>
+          </el-radio-group>
+        </el-form-item>
 
-      <el-form-item
-        v-if="formData.repeat && formData.repeat !== '0'"
-        label="重复结束"
-        prop="repeatEndTs"
-      >
-        <el-date-picker
-          v-model="formData.repeatEndTs"
-          type="date"
-          placeholder="选择重复结束日期"
-          format="YYYY-MM-DD"
-          value-format="YYYY-MM-DD"
-          class="w-full!"
-        />
-      </el-form-item>
-
-      <el-form-item label="全天" prop="allDay">
-        <el-switch v-model="formData.allDay" />
-      </el-form-item>
-
-      <el-form-item label="分类" prop="groupId">
-        <el-radio-group v-model="formData.groupId" size="small" class="flex flex-wrap">
-          <el-radio-button
-            v-for="op in GroupOptions"
-            :key="op.id"
-            :value="op.id"
-          >
-            {{ op.label }}
-          </el-radio-button>
-        </el-radio-group>
-      </el-form-item>
-
-      <el-form-item label="颜色" prop="color">
-        <div class="flex flex-wrap gap-2 items-center">
-          <button
-            v-for="op in colorOptions"
-            :key="op.id"
-            type="button"
-            class="w-8 h-8 rounded-full border-2 transition-transform hover:scale-110"
-            :class="formData.color === op.id ? 'border-violet-600 scale-110' : 'border-gray-300'"
-            :style="{ backgroundColor: op.color }"
-            :title="op.name"
-            @click="formData.color = op.id"
-          />
-          <span v-if="!colorOptions.length" class="text-xs text-gray-400">暂无颜色配置</span>
-        </div>
-      </el-form-item>
-
-      <el-form-item label="分数" prop="score">
-        <el-input-number v-model="formData.score" :min="0" :max="100" step="1" size="small"/>
-      </el-form-item>
-
-      <el-form-item label="优先级" prop="priority">
-        <el-radio-group v-model="formData.priority" size="small" class="flex flex-wrap">
-          <el-radio-button :value="0">Ⅰ</el-radio-button>
-          <el-radio-button :value="1">Ⅱ</el-radio-button>
-          <el-radio-button :value="2">Ⅲ</el-radio-button>
-          <el-radio-button :value="3">Ⅳ</el-radio-button>
-        </el-radio-group>
-      </el-form-item>
-
-      <el-form-item label="子任务">
-        <div class="w-full">
-          <div
-            v-for="(subtask, index) in formData.subtasks || []"
-            :key="index"
-            class="flex items-center gap-2 p-2 mb-1 bg-gray-50 rounded"
-          >
-            <el-input
-              v-model="subtask.name"
-              placeholder="请输入子任务名称"
-              size="small"
+        <el-form-item label="颜色" prop="color">
+          <div class="flex flex-wrap gap-2 items-center">
+            <button
+              v-for="op in colorOptions"
+              :key="op.id"
+              type="button"
+              class="w-8 h-8 rounded-full border-2 transition-transform hover:scale-110"
+              :class="formData.color === op.id ? 'border-violet-600 scale-110' : 'border-gray-300'"
+              :style="{ backgroundColor: op.color }"
+              :title="op.name"
+              @click="formData.color = op.id"
             />
-            <el-button type="danger" size="small" circle @click="removeSubtask(index)">
-              <el-icon><Delete /></el-icon>
+            <span v-if="!colorOptions.length" class="text-xs text-gray-400">暂无颜色配置</span>
+          </div>
+        </el-form-item>
+
+        <el-form-item label="分数" prop="score">
+          <el-input-number v-model="formData.score" :min="0" :max="100" step="1" size="small"/>
+        </el-form-item>
+
+        <el-form-item label="优先级" prop="priority">
+          <el-radio-group v-model="formData.priority" size="small" class="flex flex-wrap">
+            <el-radio-button :value="0">Ⅰ</el-radio-button>
+            <el-radio-button :value="1">Ⅱ</el-radio-button>
+            <el-radio-button :value="2">Ⅲ</el-radio-button>
+            <el-radio-button :value="3">Ⅳ</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+      </section>
+
+      <section class="schedule-form-section">
+        <h3>排期设置</h3>
+        <el-form-item label="开始时间" prop="startTs">
+          <el-date-picker
+            v-model="formData.startTs"
+            type="date"
+            placeholder="选择开始日期"
+            format="YYYY-MM-DD"
+            value-format="YYYY-MM-DD"
+            class="w-full!"
+          />
+        </el-form-item>
+
+        <el-form-item label="结束时间" prop="endTs">
+          <el-date-picker
+            v-model="formData.endTs"
+            type="date"
+            placeholder="选择结束日期"
+            format="YYYY-MM-DD"
+            value-format="YYYY-MM-DD"
+            class="w-full!"
+          />
+        </el-form-item>
+
+        <el-form-item label="重复频率" prop="repeat">
+          <el-select v-model="formData.repeat" placeholder="选择重复频率" class="w-full!">
+            <el-option label="无" value="0" />
+            <el-option label="每天" value="1" />
+            <el-option label="每星期" value="2" />
+            <el-option label="每月" value="3" />
+            <el-option label="每年" value="4" />
+            <el-option label="工作日" value="5" />
+            <el-option label="每周末" value="6" />
+            <el-option label="自定义" :value="String(CUSTOM_REPEAT_ID)" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item
+          v-if="isCustomRepeat"
+          label="自定义日期"
+          prop="customWeekdays"
+        >
+          <div class="w-full">
+            <el-checkbox-group v-model="customWeekdays" class="flex flex-wrap gap-x-3 gap-y-1">
+              <el-checkbox
+                v-for="(label, idx) in WEEK"
+                :key="idx"
+                :value="idx"
+                :label="idx"
+              >
+                {{ label }}
+              </el-checkbox>
+            </el-checkbox-group>
+            <p v-if="customWeekdays.length" class="mt-1 text-xs text-gray-400">
+              {{ buildCustomRepeatLabel({ week: customWeekdays }) }}
+            </p>
+            <p v-else class="mt-1 text-xs text-gray-400">请选择自定义重复的日期</p>
+          </div>
+        </el-form-item>
+
+        <el-form-item
+          v-if="formData.repeat && formData.repeat !== '0'"
+          label="重复结束"
+          prop="repeatEndTs"
+        >
+          <el-date-picker
+            v-model="formData.repeatEndTs"
+            type="date"
+            placeholder="选择重复结束日期"
+            format="YYYY-MM-DD"
+            value-format="YYYY-MM-DD"
+            class="w-full!"
+          />
+        </el-form-item>
+
+        <el-form-item label="全天" prop="allDay">
+          <el-switch v-model="formData.allDay" />
+        </el-form-item>
+      </section>
+
+      <section class="schedule-form-section">
+        <h3>子任务</h3>
+        <el-form-item label-width="0">
+          <div class="w-full">
+            <div
+              v-for="(subtask, index) in formData.subtasks || []"
+              :key="index"
+              class="flex items-center gap-2 p-2 mb-1 bg-gray-50 rounded"
+            >
+              <el-input
+                v-model="subtask.name"
+                placeholder="请输入子任务名称"
+                size="small"
+              />
+              <el-button type="danger" size="small" circle @click="removeSubtask(index)">
+                <el-icon><Delete /></el-icon>
+              </el-button>
+            </div>
+            <el-button type="primary" size="small" plain @click="addSubtask">
+              + 添加子任务
             </el-button>
           </div>
-          <el-button type="primary" size="small" plain @click="addSubtask">
-            + 添加子任务
-          </el-button>
-        </div>
-      </el-form-item>
+        </el-form-item>
+      </section>
     </el-form>
 
     <template #footer>
@@ -435,3 +444,22 @@ onMounted(() => {
   fetchColors();
 });
 </script>
+
+<style scoped>
+.schedule-form-section + .schedule-form-section {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--el-border-color-lighter);
+}
+
+.schedule-form-section h3 {
+  margin: 0 0 12px;
+  color: var(--el-text-color-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.schedule-form-section :deep(.el-form-item:last-child) {
+  margin-bottom: 0;
+}
+</style>
