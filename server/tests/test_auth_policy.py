@@ -44,6 +44,10 @@ class TestAlwaysRequiresAuth:
         for path in ('/pic/upload', '/api/pic/upload', '/pic/upload/', '/api/pic/upload/'):
             assert always_requires_auth(path) is True, path
 
+    def test_schedule_edit_requires_auth_in_both_path_forms(self):
+        assert always_requires_auth('/todo/edit') is True
+        assert always_requires_auth('/api/todo/edit') is True
+
     def test_view_must_stay_anonymous(self):
         """`<img src>` 不会带 Authorization 头，view 一旦要求鉴权图片就全裂。"""
         assert always_requires_auth('/pic/view') is False
@@ -61,4 +65,4 @@ class TestAlwaysRequiresAuth:
 
     def test_policy_contents_are_explicit(self):
         """内容显式列出，避免有人无意间放宽。"""
-        assert ALWAYS_AUTH_PATHS == frozenset({'/getAll', '/pic/delete', '/pic/upload'})
+        assert ALWAYS_AUTH_PATHS == frozenset({'/getAll', '/pic/delete', '/pic/upload', '/todo/edit'})

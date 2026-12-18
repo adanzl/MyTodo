@@ -4,11 +4,12 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from datetime import date
+from typing import Literal
 
 from flask import Blueprint, request
 from flask.typing import ResponseReturnValue
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 from core.types.todo_data import ScheduleSave, ScheduleData, Subtask
 
 from core.config import app_logger
@@ -18,6 +19,48 @@ from core.utils import _err, _ok, read_json_from_request
 
 log = app_logger
 todo_bp = Blueprint('todo', __name__)
+
+
+class TodoSubtaskContent(BaseModel):
+    id: int
+    name: str = ''
+    order: int | None = 0
+    score: int | None = None
+    imgIds: list[int] = Field(default_factory=list)
+
+
+class TodoContent(BaseModel):
+    title: str = Field(min_length=1)
+    color: int
+    priority: int
+    groupId: int
+    order: int
+    score: int
+    subtasks: list[TodoSubtaskContent]
+
+
+class TodoTiming(BaseModel):
+    startTs: date | None = None
+    endTs: date | None = None
+    allDay: bool | None = None
+    reminder: int | None = None
+    repeat: int | None = None
+    repeatData: dict | None = None
+    repeatEndTs: date | None = None
+
+
+class TodoEdit(BaseModel):
+    schedule_id: int = Field(gt=0)
+    date: date
+    scope: Literal['single', 'future'] | None = None
+    content: TodoContent | None = None
+    timing: TodoTiming = Field(default_factory=TodoTiming)
+
+    @model_validator(mode='after')
+    def validate_content_scope(self):
+        if (self.scope is None) != (self.content is None):
+            raise ValueError('scope and content must be provided together')
+        return self
 
 
 @todo_bp.route('/todo/calendar', methods=['GET'])
@@ -202,6 +245,21 @@ def update_todo() -> ResponseReturnValue:
         return _err(f'error: {str(e)}')
 
 
+@todo_bp.route('/todo/edit', methods=['POST'])
+def edit_todo() -> ResponseReturnValue:
+    edit, error = parse_with_model(TodoEdit, read_json_from_request(), err_factory=_err)
+    if error is not None:
+        return error
+    assert edit is not None
+    return todo_mgr.edit_todo(
+        todo_id=edit.schedule_id,
+        date=edit.date.isoformat(),
+        scope=edit.scope,
+        content=edit.content.model_dump() if edit.content is not None else None,
+        timing=edit.timing.model_dump(mode='json', exclude_unset=True),
+    )
+
+
 @todo_bp.route('/todo/delete', methods=['POST'])
 def delete_todo() -> ResponseReturnValue:
     """删除日程"""
@@ -237,6 +295,9 @@ def save_todo() -> ResponseReturnValue:
         if 'subtasks' in json_data:
             schedule_save.subtasks = json_data.get('subtasks') or {}
             schedule_save.update_subtasks = True
+        schedule_save.subtask_state_changes = json_data.get('subtask_state_changes') or {}
+        if not isinstance(schedule_save.subtask_state_changes, dict):
+            return _err('subtask_state_changes must be an object')
         if 'score' in json_data:
             schedule_save.score = json_data.get('score')
 

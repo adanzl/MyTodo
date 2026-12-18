@@ -21,6 +21,14 @@ DB_NAME = "data.db"
 TABLE_SAVE = "t_user_save"
 SCORE_HISTORY_TABLE = "t_score_history"
 COIN_HISTORY_TABLE = "t_coin_history"
+SCHEDULE_CONTENT_VERSION_DDL = """
+CREATE TABLE IF NOT EXISTS t_schedule_content_version (
+    schedule_id INTEGER NOT NULL REFERENCES t_schedule(id) ON DELETE CASCADE,
+    effective_date TEXT NOT NULL,
+    content TEXT NOT NULL,
+    PRIMARY KEY (schedule_id, effective_date)
+)
+"""
 
 
 def _clone_sqlite_ddl(sql: str, source_table: str, target_table: str) -> str:
@@ -104,6 +112,8 @@ class DbMgr:
         self._initialized = True
         with app.app_context():
             self.ensure_t_coin_history_table()
+            with db_obj.engine.begin() as connection:
+                connection.execute(text(SCHEDULE_CONTENT_VERSION_DDL))
 
     def playlist_operation(self, operation, *args, **kwargs):
         from core.db import playlist_store

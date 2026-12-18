@@ -9,6 +9,7 @@ import json
 
 from core.config import app_logger
 from core.db.db_mgr import db_mgr
+from core.services.todo_mgr import todo_mgr
 from core.utils import _ok, _err, fmt_ts
 from .rest_days import parse_rest_days, is_rest_day, get_workday_index, end_date_by_work_duration
 from .reward import TASK_REWARD_ACTION, get_reward_config, is_reward_active
@@ -555,8 +556,7 @@ class TaskMgr:
                     return False, [f'日程{todo_id}']
                 saves = result.get('data', [])
                 if not saves or saves[0].get('state', 0) != 1:
-                    name_result = db_mgr.get_data(
-                        't_schedule', todo_id, 'title')
+                    name_result = todo_mgr.get_todo(todo_id, date_str, user_id)
                     name = name_result.get('data', {}).get(
                         'title', f'日程{todo_id}') if name_result.get('code') == 0 else f'日程{todo_id}'
                     incomplete_names.append(name)

@@ -26,6 +26,7 @@ ALWAYS_AUTH_PATHS: frozenset[str] = frozenset({
     '/pic/delete',
     # 会写入磁盘：未鉴权时任何人都能上传（可能被用来塞满磁盘）
     '/pic/upload',
+    '/todo/edit',
 })
 
 

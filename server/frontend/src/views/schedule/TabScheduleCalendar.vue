@@ -137,6 +137,7 @@
       :todo-data="currentTodo"
       :is-edit="isEditMode"
       :user-id="editUserId"
+      :occurrence-date="editDate"
       @success="refreshData"
     />
   </div>
@@ -168,6 +169,7 @@ const scheduleList = ref<ScheduleData[]>([]);
 const colorMap = ref<Map<number, { name: string; hex: string }>>(new Map());
 const dialogVisible = ref(false);
 const currentTodo = ref<ScheduleData | null>(null);
+const editDate = ref("");
 const isEditMode = ref(false);
 const editUserId = ref(3);
 
@@ -255,6 +257,7 @@ const refreshData = () => {
 };
 
 const handleEdit = (row: ScheduleData) => {
+  editDate.value = selectedDate.value;
   currentTodo.value = row;
   isEditMode.value = true;
   editUserId.value = row.userId || (selectedUserId.value === 0 ? 3 : selectedUserId.value);

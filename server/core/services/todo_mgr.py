@@ -14,13 +14,28 @@ from core.config import app_logger
 from core.db import db_obj
 from core.db.db_mgr import db_mgr
 from core.tools import serialize_data, serialize_object_list
-from core.types.todo_data import ScheduleData, ScheduleSave, Subtask
+from core.types.todo_data import ScheduleData, ScheduleSave
 
 log = app_logger
 
 
 class TodoMgr:
     """Todo 管理类，封装日程数据的操作"""
+
+    @staticmethod
+    def _save_row(todo_id: int, date: str) -> Optional[dict]:
+        row = db_obj.session.execute(text("""
+            SELECT * FROM t_schedule_save WHERE schedule_id = :id AND date = :date ORDER BY id LIMIT 1
+        """), {'id': todo_id, 'date': date}).mappings().first()
+        return dict(row) if row is not None else None
+
+    @staticmethod
+    def _content_at(todo_id: int, date: str) -> Optional[dict]:
+        content = db_obj.session.execute(text("""
+            SELECT content FROM t_schedule_content_version
+            WHERE schedule_id = :id AND effective_date <= :date ORDER BY effective_date DESC LIMIT 1
+        """), {'id': todo_id, 'date': date}).scalar()
+        return json.loads(content) if content else None
 
     @staticmethod
     def _json_db_value(data: Any) -> Optional[str]:
@@ -52,7 +67,9 @@ class TodoMgr:
             if schedules_result.get('code') != 0:
                 return schedules_result
 
-            schedule_list = self._convert_schedules_to_list(schedules_result['data'])
+            schedule_list = [ScheduleData.from_db_rows(
+                row, content_version=self._content_at(row['id'], max(start_time, row['start_ts'][:10]))
+            ).to_dict() for row in schedules_result['data']]
 
             return {
                 "code": 0,
@@ -154,12 +171,26 @@ class TodoMgr:
             schedules = schedules_result['data']
 
             # 2. 获取时间范围内的存档数据
-            saves_sql = f"SELECT * FROM t_schedule_save WHERE date >= '{start_time}' AND date <= '{end_time}'"
-            saves_result = db_mgr.query(saves_sql)
-            if saves_result.get('code') != 0:
-                return saves_result
+            params = {'start': start_time, 'end': end_time, 'user_id': user_id}
+            saves = {}
+            for row in db_obj.session.execute(text("""
+                SELECT s.* FROM t_schedule_save s JOIN t_schedule t ON t.id = s.schedule_id
+                WHERE t.user_id = :user_id AND s.date BETWEEN :start AND :end ORDER BY s.id
+            """), params).mappings():
+                saves.setdefault((row['schedule_id'], row['date']), row)
 
-            saves = saves_result['data']
+            changes = {}
+            for row in db_obj.session.execute(text("""
+                SELECT v.* FROM t_schedule_content_version v JOIN t_schedule t ON t.id = v.schedule_id
+                WHERE t.user_id = :user_id AND (
+                    v.effective_date BETWEEN :start AND :end OR v.effective_date = (
+                        SELECT MAX(effective_date) FROM t_schedule_content_version
+                        WHERE schedule_id = v.schedule_id AND effective_date < :start
+                    )
+                ) ORDER BY v.effective_date
+            """), params).mappings():
+                changes.setdefault(max(row['effective_date'], start_time), {})[row['schedule_id']] = json.loads(row['content'])
+            active_content = {}
 
             # 3. 按日期组织数据
             result = {}
@@ -170,6 +201,7 @@ class TodoMgr:
             while current_dt <= end_dt:
                 date_str = current_dt.strftime('%Y-%m-%d')
                 result[date_str] = []
+                active_content.update(changes.get(date_str, {}))
 
                 # 为每个日程模板判断是否在该日期显示
                 for schedule in schedules:
@@ -177,11 +209,10 @@ class TodoMgr:
                         continue
 
                     # 查找该日期的存档
-                    save = next((s for s in saves if s['schedule_id'] == schedule['id'] and s['date'] == date_str),
-                                None)
+                    save = saves.get((schedule['id'], date_str))
 
                     # 创建 ScheduleData（会自动应用覆盖数据）
-                    schedule_data = ScheduleData.from_db_rows(schedule, save)
+                    schedule_data = ScheduleData.from_db_rows(schedule, save, active_content.get(schedule['id']))
                     result[date_str].append(schedule_data.to_dict())
 
                 current_dt += timedelta(days=1)
@@ -310,19 +341,11 @@ class TodoMgr:
                 return result
 
             row = result.get('data')
-            if not row:
+            if not row or row.get('user_id') != user_id:
                 return {"code": -1, "msg": "日程不存在或无权限"}
 
             # 2. 从 t_schedule_save 表获取该日期的存档数据
-            save_sql = f"SELECT * FROM t_schedule_save WHERE schedule_id = {todo_id} AND date = '{date}'"
-            save_result = db_mgr.query(save_sql)
-
-            # 3. 合并数据创建 ScheduleData
-            save_row_dict = None
-            if save_result.get('code') == 0 and save_result.get('data'):
-                save_row_dict = save_result['data'][0]
-
-            schedule = ScheduleData.from_db_rows(row, save_row_dict)
+            schedule = ScheduleData.from_db_rows(row, self._save_row(todo_id, date), self._content_at(todo_id, date))
 
             log.info(f"[TodoMgr] 获取日程详情成功: todo_id={todo_id}, date={date}, user_id={user_id}")
             return {"code": 0, "msg": "ok", "data": schedule.to_dict()}
@@ -371,172 +394,140 @@ class TodoMgr:
             log.error(f"[TodoMgr] 更新日程异常: {e}", exc_info=True)
             return {"code": -1, "msg": f'error: {str(e)}'}
 
-    def delete_todo(self, todo_id: int) -> Dict[str, Any]:
-        """
-        删除日程。
-
-        Args:
-            todo_id: 日程ID
-
-        Returns:
-            操作结果
-        """
+    def edit_todo(self, todo_id: int, date: str, scope: Optional[str], content: Optional[dict],
+                  timing: dict) -> Dict[str, Any]:
+        """保存日期范围内的内容，并在同一事务内应用独立的模板排期修改。"""
+        session = db_obj.session
         try:
-            # 1. 先删除 t_schedule_save 中相关的保存数据
-            delete_save_sql = """
-                DELETE FROM t_schedule_save 
-                WHERE schedule_id = :schedule_id
-            """
-            db_obj.session.execute(text(delete_save_sql), {'schedule_id': todo_id})
+            session.execute(text("BEGIN IMMEDIATE"))
+            if session.execute(text("SELECT id FROM t_schedule WHERE id = :id"), {'id': todo_id}).scalar() is None:
+                session.rollback()
+                return {'code': -1, 'msg': '日程不存在'}
 
-            # 2. 再删除 t_schedule 中的日程数据
-            result = db_mgr.del_data('t_schedule', todo_id)
+            params = {'id': todo_id, 'date': date, 'content': self._json_db_value(content)}
+            if scope == 'future':
+                session.execute(text("""
+                    DELETE FROM t_schedule_content_version WHERE schedule_id = :id AND effective_date >= :date
+                """), params)
+                session.execute(text("""
+                    INSERT INTO t_schedule_content_version (schedule_id, effective_date, content)
+                    VALUES (:id, :date, :content)
+                """), params)
+                session.execute(text("""
+                    UPDATE t_schedule_save SET schedule_override = NULL
+                    WHERE schedule_id = :id AND date >= :date AND schedule_override IS NOT NULL
+                """), params)
+            elif scope == 'single':
+                existing = self._save_row(todo_id, date)
+                if existing:
+                    session.execute(text("UPDATE t_schedule_save SET schedule_override = :content WHERE id = :save_id"),
+                                    {**params, 'save_id': existing['id']})
+                else:
+                    session.execute(text("""
+                        INSERT INTO t_schedule_save (schedule_id, date, state, subtasks, schedule_override)
+                        VALUES (:id, :date, 0, '{}', :content)
+                    """), params)
 
-            if result.get('code') == 0:
-                db_obj.session.commit()
-                log.info(f"[TodoMgr] 删除日程成功: id={todo_id}")
-            else:
-                db_obj.session.rollback()
-                log.error(f"[TodoMgr] 删除日程失败: {result.get('msg')}")
-            return result
+            timing_columns = {
+                'startTs': 'start_ts',
+                'endTs': 'end_ts',
+                'allDay': 'all_day',
+                'reminder': 'reminder',
+                'repeat': 'repeat',
+                'repeatData': 'repeat_data',
+                'repeatEndTs': 'repeat_end_ts',
+            }
+            updates = {column: timing[key] for key, column in timing_columns.items() if key in timing}
+            if 'repeat_data' in updates:
+                updates['repeat_data'] = self._json_db_value(updates['repeat_data'])
+            if updates:
+                assignments = ', '.join(f'{column} = :{column}' for column in updates)
+                session.execute(text(f"UPDATE t_schedule SET {assignments} WHERE id = :id"), {**updates, 'id': todo_id})
+
+            session.commit()
+            return {'code': 0, 'msg': 'ok'}
         except Exception as e:
-            db_obj.session.rollback()
+            session.rollback()
+            log.error(f"[TodoMgr] 保存日程内容失败: {e}", exc_info=True)
+            return {'code': -1, 'msg': f'error: {e}'}
+
+    def delete_todo(self, todo_id: int) -> Dict[str, Any]:
+        """删除日程及其内容版本和每日存档。"""
+        session = db_obj.session
+        try:
+            session.execute(text("BEGIN IMMEDIATE"))
+            params = {'id': todo_id}
+            session.execute(text("DELETE FROM t_schedule_content_version WHERE schedule_id = :id"), params)
+            session.execute(text("DELETE FROM t_schedule_save WHERE schedule_id = :id"), params)
+            result = session.execute(text("DELETE FROM t_schedule WHERE id = :id"), params)
+            session.commit()
+            return {'code': 0, 'msg': 'ok', 'data': result.rowcount}
+        except Exception as e:
+            session.rollback()
             log.error(f"[TodoMgr] 删除日程异常: {e}", exc_info=True)
-            return {"code": -1, "msg": f'error: {str(e)}'}
+            return {'code': -1, 'msg': f'error: {e}'}
 
     def save_todo(self, schedule_save: ScheduleSave) -> Dict[str, Any]:
-        """保存日程在指定日期的完成状态。"""
+        """只写请求中提供的存档字段，积分与完成状态在同一事务提交。"""
+        session = db_obj.session
         try:
-            # 1. 查询是否存在该 schedule_id 和 date 组合的记录
-            query_sql = f"""
-                SELECT id, state, score, subtasks, schedule_override FROM t_schedule_save 
-                WHERE schedule_id = {schedule_save.scheduleId} AND date = '{schedule_save.date}'
-            """
-            query_result = db_mgr.query(query_sql)
-
-            old_state = 0
-            old_score = 0
-            existing_record = None
-
-            if query_result.get('code') == 0 and query_result.get('data'):
-                existing_record = query_result['data'][0]
-                old_state = existing_record.get('state', 0)
-                old_score = existing_record.get('score', 0) or 0
-
+            session.execute(text("BEGIN IMMEDIATE"))
+            schedule_row = session.execute(text("SELECT * FROM t_schedule WHERE id = :id"),
+                                           {'id': schedule_save.scheduleId}).mappings().first()
+            if schedule_row is None:
+                session.rollback()
+                return {'code': -1, 'msg': '日程不存在'}
+            existing = self._save_row(schedule_save.scheduleId, schedule_save.date)
+            old_state = (existing or {}).get('state') or 0
+            values = {}
             if schedule_save.update_state:
-                new_state = schedule_save.state
-            elif existing_record is not None:
-                new_state = existing_record.get('state', 0)
-            else:
-                new_state = 0
-
+                values['state'] = schedule_save.state
             if schedule_save.update_subtasks:
-                new_subtasks = schedule_save.subtasks
-            elif existing_record is not None:
-                new_subtasks = existing_record.get('subtasks') or {}
-                if isinstance(new_subtasks, str):
-                    try:
-                        new_subtasks = json.loads(new_subtasks)
-                    except json.JSONDecodeError:
-                        new_subtasks = {}
-            else:
-                new_subtasks = {}
-
+                values['subtasks'] = serialize_data(schedule_save.subtasks)
+            if schedule_save.subtask_state_changes:
+                saved_subtasks = json.loads(values.get('subtasks') or (existing or {}).get('subtasks') or '{}')
+                if not isinstance(saved_subtasks, dict):
+                    saved_subtasks = {}
+                values['subtasks'] = serialize_data({**saved_subtasks, **schedule_save.subtask_state_changes})
             if schedule_save.update_schedule_override:
-                if schedule_save.scheduleOverride:
-                    override_payload = schedule_save.scheduleOverride.to_override_dict(
-                        include_subtasks=schedule_save.scheduleOverride.override_subtasks_provided)
+                override = schedule_save.scheduleOverride
+                values['schedule_override'] = self._json_db_value(override.to_override_dict(
+                    include_subtasks=override.override_subtasks_provided) if override else None)
+
+            new_state = values.get('state', old_state)
+            if new_state != old_state:
+                if new_state == 1:
+                    save_row = {**(existing or {}), **values}
+                    content_version = self._content_at(schedule_save.scheduleId, schedule_save.date)
+                    earned = ScheduleData.from_db_rows(schedule_row, save_row, content_version).score or 0
+                    delta = max(0, earned)
+                    values['score'] = delta
                 else:
-                    override_payload = None
-            elif existing_record is not None:
-                override_payload = existing_record.get('schedule_override')
+                    delta = -((existing or {}).get('score') or 0)
+                    values['score'] = 0
+                if delta:
+                    session.execute(text("UPDATE t_user SET score = MAX(0, COALESCE(score, 0) + :delta) WHERE id = :id"),
+                                    {'delta': delta, 'id': schedule_row['user_id']})
+
+            if existing:
+                save_id = existing['id']
+                if values:
+                    assignments = ', '.join(f'{column} = :{column}' for column in values)
+                    session.execute(text(f"UPDATE t_schedule_save SET {assignments} WHERE id = :id"),
+                                    {**values, 'id': save_id})
             else:
-                override_payload = None
-
-            # 2. 准备保存数据
-            db_data = {
-                'schedule_id':
-                schedule_save.scheduleId,
-                'date':
-                schedule_save.date,
-                'state':
-                new_state,
-                'subtasks':
-                serialize_data(new_subtasks),
-                'schedule_override':
-                self._json_db_value(override_payload),
-            }
-
-            # 如果存在记录，添加 id 用于更新
-            if existing_record:
-                db_data['id'] = existing_record['id']
-
-            # 3. 保存或更新记录
-            result = db_mgr.set_data('t_schedule_save', db_data)
-            save_id = result.get('data') if result.get('code') == 0 else None
-
-            # 4. 如果状态改变，更新用户总积分
-            if old_state != new_state and result.get('code') == 0:
-                self._update_user_score(schedule_save.scheduleId, old_state, new_state, old_score, save_id)
-
-            log.info(f"[TodoMgr] 保存日程状态{'成功' if result.get('code') == 0 else '失败'}: "
-                     f"schedule_id={schedule_save.scheduleId}, date={schedule_save.date}, state={new_state}")
-            return result
+                values = {'schedule_id': schedule_save.scheduleId, 'date': schedule_save.date,
+                          'state': 0, 'subtasks': '{}', **values}
+                columns = ', '.join(values)
+                placeholders = ', '.join(f':{column}' for column in values)
+                result = session.execute(text(f"INSERT INTO t_schedule_save ({columns}) VALUES ({placeholders})"), values)
+                save_id = result.lastrowid
+            session.commit()
+            return {'code': 0, 'msg': 'ok', 'data': save_id}
         except Exception as e:
+            session.rollback()
             log.error(f"[TodoMgr] 保存日程状态异常: {e}", exc_info=True)
-            return {"code": -1, "msg": f'error: {str(e)}'}
-
-    def _update_user_score(self, schedule_id: int, old_state: int, new_state: int, old_score: int,
-                           save_id: Optional[int]) -> None:
-        """
-        根据日程状态变化更新用户积分
-
-        Args:
-            schedule_id: 日程ID
-            old_state: 旧状态
-            new_state: 新状态
-            old_score: 旧积分
-            save_id: 保存记录ID
-        """
-        try:
-            # 获取日程所属用户ID和模板积分
-            schedule_query = db_mgr.query(f"SELECT user_id, score FROM t_schedule WHERE id = {schedule_id}")
-
-            if not (schedule_query.get('code') == 0 and schedule_query.get('data')):
-                return
-
-            user_id = schedule_query['data'][0]['user_id']
-            template_score = schedule_query['data'][0].get('score', 0) or 0
-
-            # 获取用户当前积分
-            user_query = db_mgr.query(f"SELECT score FROM t_user WHERE id = {user_id}")
-
-            if not (user_query.get('code') == 0 and user_query.get('data')):
-                return
-
-            current_score = user_query['data'][0].get('score', 0) or 0
-            new_score = current_score
-
-            # 从未完成变为完成：加积分
-            if old_state == 0 and new_state == 1:
-                if template_score > 0:
-                    new_score = current_score + template_score
-                    log.info(f"[TodoMgr] 用户 {user_id} 获得 {template_score} 积分，当前总分: {new_score}")
-                    if save_id is not None:
-                        db_mgr.set_data('t_schedule_save', {'id': save_id, 'score': template_score})
-            # 从完成变为未完成：扣积分
-            else:
-                if old_score > 0:
-                    new_score = max(0, current_score - old_score)
-                    log.info(f"[TodoMgr] 用户 {user_id} 扣除 {old_score} 积分，当前总分: {new_score}")
-                    if save_id is not None:
-                        db_mgr.set_data('t_schedule_save', {'id': save_id, 'score': 0})
-
-            # 更新用户积分
-            if new_score != current_score:
-                db_mgr.set_data('t_user', {'id': user_id, 'score': new_score})
-        except Exception as e:
-            log.error(f"[TodoMgr] 更新用户积分异常: {e}", exc_info=True)
+            return {'code': -1, 'msg': f'error: {e}'}
 
 
 todo_mgr = TodoMgr()

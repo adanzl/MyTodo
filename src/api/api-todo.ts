@@ -98,20 +98,51 @@ export async function getTodo(
 /** 从弹窗数据构建当天覆盖 payload（含子任务定义，不含完成状态） */
 export function buildScheduleOverridePayload(data: ScheduleData): ScheduleOverridePayload {
   return {
-    title: data.title,
-    color: data.color,
-    priority: data.priority,
-    groupId: data.groupId,
-    order: data.order,
-    score: data.score,
-    subtasks: data.subtasks?.map((st) => ({
-      id: st.id,
-      name: st.name,
-      order: st.order,
-      score: st.score,
-      imgIds: st.imgIds?.length ? [...st.imgIds] : [],
-    })),
+    title: data.title ?? "",
+    color: data.color ?? 0,
+    priority: data.priority ?? -1,
+    groupId: data.groupId ?? -1,
+    order: data.order ?? 0,
+    score: data.score ?? 0,
+    subtasks: [...(data.subtasks ?? [])]
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id - b.id)
+      .map((st) => ({
+        id: st.id,
+        name: st.name ?? "",
+        order: st.order ?? 0,
+        score: st.score ?? null,
+        imgIds: st.imgIds?.length ? [...st.imgIds] : [],
+      })),
   };
+}
+
+export type TodoContentScope = "single" | "future";
+
+export function buildScheduleTiming(data: ScheduleData) {
+  return {
+    startTs: data.startTs?.format("YYYY-MM-DD") ?? null,
+    endTs: data.endTs?.format("YYYY-MM-DD") ?? null,
+    allDay: !!data.allDay,
+    reminder: data.reminder ?? 0,
+    repeat: data.repeat ?? 0,
+    repeatData: data.repeatData ?? {},
+    repeatEndTs: data.repeatEndTs?.format("YYYY-MM-DD") ?? null,
+  };
+}
+
+export async function editTodo(
+  scheduleId: number,
+  date: string,
+  contentEdit?: { scope: TodoContentScope; content: ScheduleOverridePayload },
+  timing?: ReturnType<typeof buildScheduleTiming>
+): Promise<void> {
+  const rsp = await apiClient.post<ApiResponse<unknown>>("/todo/edit", {
+    schedule_id: scheduleId,
+    date,
+    ...contentEdit,
+    timing,
+  });
+  if (rsp.data.code !== 0) throw new Error(rsp.data.msg);
 }
 
 export type TodoSavePayload = Partial<Omit<ScheduleSave, "scheduleOverride">> & {
@@ -119,6 +150,7 @@ export type TodoSavePayload = Partial<Omit<ScheduleSave, "scheduleOverride">> & 
   schedule_override?: ScheduleOverridePayload;
   scheduleId?: number;
   schedule_id?: number;
+  subtask_state_changes?: Record<number, number>;
 };
 
 /** 转为后端 /todo/save 约定的 snake_case 字段 */

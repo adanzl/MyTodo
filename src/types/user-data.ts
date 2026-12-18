@@ -46,6 +46,7 @@ export class Subtask {
       order: o.order,
       score: o.score,
       imgIds: o.imgIds?.concat(),
+      state: o.state,
     };
   }
 }
@@ -99,7 +100,7 @@ export type ScheduleOverridePayload = {
   groupId?: number;
   order?: number;
   score?: number;
-  subtasks?: Subtask[];
+  subtasks?: Array<Omit<Subtask, "state" | "score"> & { score?: number | null }>;
 };
 
 // 日程存档【每天】

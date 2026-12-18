@@ -6,10 +6,23 @@
     align-center
     :before-close="handleClose"
   >
+    <div v-if="isEdit && !occurrenceDate" class="mb-4 flex items-center gap-3">
+      <span>编辑日期</span>
+      <el-date-picker
+        v-model="editDate"
+        type="date"
+        format="YYYY-MM-DD"
+        value-format="YYYY-MM-DD"
+        :clearable="false"
+        :disabled="submitting"
+        @change="loadManagementDate"
+      />
+    </div>
     <el-form
       ref="formRef"
       :model="formData"
       :rules="rules"
+      :disabled="submitting || loadingDate || (isEdit && !initialContent)"
       label-width="100px"
       class="[&_.el-form-item__content]:min-w-0 [&_.el-form-item__content]:flex-1"
     >
@@ -184,10 +197,21 @@
       </section>
     </el-form>
 
+    <div v-if="hasContentChanges" class="mt-4 border-t border-(--el-border-color-lighter) pt-4">
+      <div class="mb-2">内容应用范围 · {{ editDate }}</div>
+      <el-radio-group v-model="contentScope" :disabled="submitting">
+        <el-radio value="single">仅选定日期</el-radio>
+        <el-radio value="future">选定日期及以后</el-radio>
+      </el-radio-group>
+      <div v-if="hasTimingChanges" class="mt-1 text-sm text-(--el-text-color-secondary)">
+        排期设置将单独更新日程模板
+      </div>
+    </div>
+
     <template #footer>
       <span class="dialog-footer">
         <el-button @click="handleClose">取消</el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmit">
+        <el-button type="primary" :loading="submitting || loadingDate" :disabled="isEdit && !initialContent" @click="handleSubmit">
           确定
         </el-button>
       </span>
@@ -196,13 +220,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, computed, onMounted } from "vue";
+import { ref, watch, computed } from "vue";
 import { ElMessage } from "element-plus";
 import { Delete, StarFilled } from "@element-plus/icons-vue";
 import type { FormInstance, FormRules } from "element-plus";
 import dayjs from "dayjs";
-import { updateTodo, createTodo } from "@/api/api-todo";
-import type { ScheduleData } from "@/api/api-todo";
+import { buildTodoContent, createTodo, editTodo, getTodo } from "@/api/api-todo";
+import type { ScheduleData, TodoContentScope } from "@/api/api-todo";
 import { getList } from "@/api/api-common";
 import { WEEK, CUSTOM_REPEAT_ID, GroupOptions } from "@/constants/schedule";
 import { buildCustomRepeatLabel } from "@/utils/schedule";
@@ -218,6 +242,7 @@ const props = defineProps<{
   todoData: ScheduleData | null;
   isEdit?: boolean;
   userId?: number;
+  occurrenceDate?: string;
 }>();
 
 const emit = defineEmits<{
@@ -234,6 +259,12 @@ const isEdit = computed(() => props.isEdit ?? false);
 
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
+const loadingDate = ref(false);
+const editDate = ref("");
+const contentScope = ref<TodoContentScope>("single");
+const initialContent = ref("");
+const initialTiming = ref("");
+let loadSequence = 0;
 const customWeekdays = ref<number[]>([]);
 const colorOptions = ref<ColorItem[]>([]);
 
@@ -319,46 +350,73 @@ const resetForm = (userId?: number) => {
   customWeekdays.value = [];
 };
 
-// 监听 todoData 变化，填充表单
+const timing = computed(() => ({
+  startTs: formData.value.startTs || null,
+  endTs: formData.value.endTs || null,
+  repeat: Number(formData.value.repeat ?? 0),
+  repeatData: isCustomRepeat.value ? { week: [...customWeekdays.value].sort((a, b) => a - b) } : formData.value.repeatData || {},
+  repeatEndTs: formData.value.repeatEndTs || null,
+  allDay: !!formData.value.allDay,
+  reminder: formData.value.reminder ?? 0,
+}));
+const content = computed(() => buildTodoContent(formData.value));
+const hasContentChanges = computed(() => isEdit.value && !!initialContent.value &&
+  initialContent.value !== JSON.stringify(content.value));
+const hasTimingChanges = computed(() => isEdit.value && !!initialTiming.value &&
+  initialTiming.value !== JSON.stringify(timing.value));
+
+const fillForm = (data: ScheduleData) => {
+  const repeatData = parseRepeatData(data.repeatData);
+  customWeekdays.value = [...repeatData.week];
+  formData.value = {
+    ...data,
+    repeat: String(data.repeat ?? 0),
+    repeatData,
+    allDay: !!data.allDay,
+    score: data.score ?? 0,
+    priority: data.priority === -1 ? 0 : data.priority ?? 0,
+    groupId: normalizeGroupId(data.groupId),
+    subtasks: (data.subtasks ?? []).map((task) => ({ ...task, name: task.name ?? task.title ?? "" })),
+  };
+  initialContent.value = JSON.stringify(content.value);
+  initialTiming.value = JSON.stringify(timing.value);
+  contentScope.value = "single";
+};
+
+const loadManagementDate = async () => {
+  const todo = props.todoData;
+  if (!todo || !editDate.value) return;
+  const sequence = ++loadSequence;
+  initialContent.value = "";
+  loadingDate.value = true;
+  try {
+    const data = await getTodo(todo.id, editDate.value, todo.userId);
+    if (sequence === loadSequence) fillForm(data);
+  } catch (err) {
+    if (sequence === loadSequence) ElMessage.error("读取该日期的日程失败");
+  } finally {
+    if (sequence === loadSequence) loadingDate.value = false;
+  }
+};
+
 watch(
-  () => props.todoData,
-  (newData) => {
-    if (newData && isEdit.value) {
-      const repeatData = parseRepeatData(newData.repeatData);
-      formData.value = {
-        id: newData.id,
-        title: newData.title,
-        startTs: newData.startTs,
-        endTs: newData.endTs,
-        repeat: String(newData.repeat ?? 0),
-        repeatData,
-        repeatEndTs: newData.repeatEndTs,
-        allDay: newData.allDay || false,
-        score: newData.score || 0,
-        subtasks: newData.subtasks || [],
-        userId: newData.userId,
-        color: newData.color ?? 0,
-        priority: newData.priority === -1 ? 0 : newData.priority || 0,
-        groupId: normalizeGroupId(newData.groupId),
-        order: newData.order || 0,
-        reminder: newData.reminder || 0,
-      };
-      customWeekdays.value = [...repeatData.week];
-    } else if (!isEdit.value) {
+  () => [props.visible, props.todoData, props.occurrenceDate] as const,
+  ([visible, todo, date]) => {
+    loadSequence += 1;
+    loadingDate.value = false;
+    if (!visible) return;
+    initialContent.value = "";
+    if (todo && isEdit.value) {
+      const today = dayjs().format("YYYY-MM-DD");
+      editDate.value = date || (todo.startTs && todo.startTs > today ? todo.startTs.slice(0, 10) : today);
+      if (date) fillForm(todo);
+      else void loadManagementDate();
+    } else {
       resetForm(props.userId);
     }
+    void fetchColors();
   },
   { immediate: true }
-);
-
-// 打开弹窗时刷新颜色列表
-watch(
-  () => props.visible,
-  async (visible) => {
-    if (visible) {
-      await fetchColors();
-    }
-  }
 );
 
 // 切换筛选用户时，同步到添加中的表单
@@ -370,11 +428,6 @@ watch(
     }
   }
 );
-
-// 自定义星期与 repeatData 双向同步
-watch(customWeekdays, (days) => {
-  formData.value.repeatData = { week: [...days].sort((a, b) => a - b) };
-});
 
 const addSubtask = () => {
   if (!formData.value.subtasks) {
@@ -440,7 +493,15 @@ const handleSubmit = async () => {
     }
 
     if (isEdit.value && formData.value.id) {
-      await updateTodo(formData.value.id, submitData);
+      if (!editDate.value || !initialContent.value) return;
+      if (hasContentChanges.value || hasTimingChanges.value) {
+        await editTodo(
+          formData.value.id,
+          editDate.value,
+          hasContentChanges.value ? { scope: contentScope.value, content: content.value } : undefined,
+          hasTimingChanges.value ? timing.value : undefined,
+        );
+      }
       ElMessage.success("更新成功");
     } else {
       await createTodo(submitData);
@@ -459,7 +520,4 @@ const handleSubmit = async () => {
   }
 };
 
-onMounted(() => {
-  fetchColors();
-});
 </script>

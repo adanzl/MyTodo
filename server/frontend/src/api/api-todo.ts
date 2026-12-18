@@ -21,7 +21,45 @@ export interface ScheduleData {
     id: number;
     name?: string;
     title?: string;
+    order?: number;
+    score?: number | null;
+    imgIds?: number[];
   }>;
+}
+
+export type TodoContentScope = "single" | "future";
+
+export function buildTodoContent(data: Partial<ScheduleData>) {
+  return {
+    title: data.title ?? "",
+    color: data.color ?? 0,
+    priority: data.priority ?? -1,
+    groupId: data.groupId ?? -1,
+    order: data.order ?? 0,
+    score: data.score ?? 0,
+    subtasks: (data.subtasks ?? []).map((task) => ({
+      id: task.id,
+      name: task.name ?? task.title ?? "",
+      order: task.order ?? 0,
+      score: task.score ?? null,
+      imgIds: task.imgIds ?? [],
+    })),
+  };
+}
+
+export async function editTodo(
+  scheduleId: number,
+  date: string,
+  contentEdit?: { scope: TodoContentScope; content: ReturnType<typeof buildTodoContent> },
+  timing?: Record<string, unknown>
+): Promise<void> {
+  const rsp = await api.post<ApiResponse<unknown>>("/todo/edit", {
+    schedule_id: scheduleId,
+    date,
+    ...contentEdit,
+    timing,
+  });
+  if (rsp.data.code !== 0) throw new Error(rsp.data.msg);
 }
 
 /** 日历视图：日期 -> 当天日程列表 */

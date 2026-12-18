@@ -313,7 +313,11 @@
       :duration="toastData.duration"
       @didDismiss="onToastDismiss">
     </ion-toast>
-    <ion-action-sheet :is-open="openSaveSheet" :buttons="saveActionButtons" />
+    <ion-action-sheet
+      :is-open="openSaveSheet"
+      :header="saveSheetHeader"
+      :buttons="saveActionButtons"
+      @didDismiss="openSaveSheet = false" />
     <!-- 开始时间弹窗 -->
     <ion-modal
       class="bottom-modal"

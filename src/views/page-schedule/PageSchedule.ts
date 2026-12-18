@@ -10,18 +10,19 @@ import {
   DayData,
   MonthData,
   ScheduleData,
-  Subtask,
   UData,
   User,
   UserData,
 } from "@/types/user-data";
 import {
   buildScheduleOverridePayload,
+  buildScheduleTiming,
+  editTodo,
   getTodoCalendar,
   createTodo,
-  updateTodo,
   deleteTodo,
   saveTodo,
+  type TodoSavePayload,
 } from "@/api/api-todo";
 import { getUserInfo } from "@/api/api-user";
 import { LocalNotifications } from "@capacitor/local-notifications";
@@ -77,6 +78,7 @@ export default defineComponent({
     // https://yesicon.app/search/roman?coll=mdi
     const eventBus: any = inject("eventBus");
     const globalVar: any = inject("globalVar");
+    let editDate: string | undefined;
     let currentDate = dayjs().startOf("day"); // 当前日期
     let pTouch: any;
     let scheduleListScrollY = 0;
@@ -637,8 +639,9 @@ export default defineComponent({
 
       // 日程按钮点击
       btnScheduleClk: (event: any, schedule: ScheduleData) => {
+        editDate = refData.selectedDate.value?.dt.format("YYYY-MM-DD");
+        refData.scheduleModalData.value = ScheduleData.Copy(schedule);
         refData.isScheduleModalOpen.value = true;
-        refData.scheduleModalData.value = schedule;
       },
       // 日程专注按钮
       btnScheduleAlarmClk: () => {
@@ -672,17 +675,16 @@ export default defineComponent({
         eList = event.detail.complete(eList);
         if (eList) {
           try {
-            // 批量更新日程排序
-            const updates = eList.map((e, index) => ({
-              id: e.id,
-              order: index,
-            }));
-            
-            // 逐个更新
-            for (const update of updates) {
-              await updateTodo(update.id, { order: update.order });
+            const date = refData.selectedDate.value?.dt.format("YYYY-MM-DD");
+            if (!date) return;
+            for (const [order, schedule] of eList.entries()) {
+              if ((schedule.order ?? 0) === order) continue;
+              await editTodo(schedule.id, date, {
+                scope: "single",
+                content: { ...buildScheduleOverridePayload(schedule), order },
+              });
             }
-            
+
             // 刷新显示
             await refreshAllData(globalVar.scheduleListId);
           } catch (err) {
@@ -708,72 +710,37 @@ export default defineComponent({
       // 添加日程页面关闭回调
       onScheduleModalDismiss: async (event: any) => {
         refData.isScheduleModalOpen.value = false;
-        if (event.detail.role === "backdrop") return;
-        
-        const _scheduleData = event.detail.data;
-        const role = event.detail.role; // "all" 或 "cur"
-        
-        // 确保 userId 已赋值
-        if (_scheduleData && _scheduleData.userId === -1) {
-          _scheduleData.userId = globalVar.scheduleListId;
-        }
-        
+        const { data, role } = event.detail;
+        if (!data || !["create", "single", "future", "save"].includes(role)) return;
+        const schedule: ScheduleData = data;
+
         try {
-          if (role === "all") {
-            // 应用到所有：新增或编辑日程模板
-            if (_scheduleData.id === -1) {
-              // 新增日程
-              const newId = await createTodo(_scheduleData);
-              _scheduleData.id = newId; // 更新ID
-            } else {
-              // 编辑日程
-              await updateTodo(_scheduleData.id, _scheduleData);
-              
-              // 如果有save信息（state或subtasks），则保存到存档
-              if (refData.selectedDate.value && (_scheduleData.state !== undefined || _scheduleData.subtasks)) {
-                const scheduleSave: any = {
-                  date: refData.selectedDate.value.dt.format('YYYY-MM-DD'),
-                  schedule_id: _scheduleData.id,
-                };
-                
-                if (_scheduleData.state !== undefined) {
-                  scheduleSave.state = _scheduleData.state;
-                }
-                
-                if (_scheduleData.subtasks !== undefined) {
-                  const subtaskStates: Record<number, number> = {};
-                  _scheduleData.subtasks.forEach((st: any) => {
-                    if (st.id !== -1 && st.state !== undefined) {
-                      subtaskStates[st.id] = st.state;
-                    }
-                  });
-                  if (Object.keys(subtaskStates).length > 0) {
-                    scheduleSave.subtasks = subtaskStates;
-                  }
-                }
-                
-                await saveTodo(scheduleSave);
-              }
+          if (role === "create") {
+            schedule.userId = globalVar.scheduleListId;
+            await createTodo(schedule);
+          } else {
+            const original = refData.scheduleModalData.value;
+            if (!editDate || !original) return;
+            const timing = buildScheduleTiming(schedule);
+            const timingChanged = JSON.stringify(timing) !== JSON.stringify(buildScheduleTiming(original));
+            const contentEdit = role === "single" || role === "future"
+              ? { scope: role as "single" | "future", content: buildScheduleOverridePayload(schedule) }
+              : undefined;
+            if (contentEdit || timingChanged) {
+              await editTodo(schedule.id, editDate, contentEdit, timingChanged ? timing : undefined);
             }
-          } else if (role === "cur") {
-            // 仅当天：覆盖字段 + 顶层 state/subtasks（与后端存档约定一致）
-            if (refData.selectedDate.value) {
-              const subtaskStates: Record<number, number> = {};
-              _scheduleData.subtasks?.forEach((st: Subtask) => {
-                if (st.id !== -1) {
-                  subtaskStates[st.id] = st.state ?? 0;
-                }
-              });
-              await saveTodo({
-                date: refData.selectedDate.value.dt.format('YYYY-MM-DD'),
-                scheduleId: _scheduleData.id,
-                state: _scheduleData.state ?? 0,
-                subtasks: subtaskStates,
-                scheduleOverride: buildScheduleOverridePayload(_scheduleData),
-              });
+
+            const completion: TodoSavePayload = { date: editDate, scheduleId: schedule.id };
+            const state = schedule.state === 1 ? 1 : 0;
+            if (state !== (original.state ?? 0)) completion.state = state;
+            const oldStates = new Map(original.subtasks.map((task) => [task.id, task.state ?? 0]));
+            const changes = schedule.subtasks.filter((task) => (task.state ?? 0) !== (oldStates.get(task.id) ?? 0));
+            if (changes.length) {
+              completion.subtask_state_changes = Object.fromEntries(changes.map((task) => [task.id, task.state ?? 0]));
             }
+            if (completion.state !== undefined || completion.subtask_state_changes) await saveTodo(completion);
           }
-          
+
           // 刷新显示
           await refreshAllData(globalVar.scheduleListId);
         } catch (err) {

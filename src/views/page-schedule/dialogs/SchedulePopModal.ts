@@ -1,3 +1,4 @@
+import { buildScheduleOverridePayload, buildScheduleTiming } from "@/api/api-todo";
 import ColorSelector from "./SelectorColor.vue";
 import GroupSelector from "./SelectorGroup.vue";
 import PrioritySelector from "./SelectorPriority.vue";
@@ -88,6 +89,7 @@ export default defineComponent({
       // =========== modal ============
       // 保存面板显示标记
       openSaveSheet: ref(false), // 保存面板显示标记
+      saveSheetHeader: ref("内容应用范围"),
       // 提示框数据
       toastData: ref({
         isOpen: false,
@@ -96,7 +98,6 @@ export default defineComponent({
       }),
     };
     const reminderOptions = ref(ReminderOptions); //  提醒选项
-    let changeFlag = false; // 改变标记 日程中可覆盖的值被修改的标记
 
     // 判断是否可以修改完成状态（查看日期在今天及过去7天内可以修改）
     const canModifyScheduleState = () => {
@@ -154,7 +155,6 @@ export default defineComponent({
       // 任务标题
       onTitleChange: (event: any) => {
         refData.curScheduleData.value!.title = event.detail.value;
-        changeFlag = true;
       },
       // 任务状态改变
       onTaskCheckboxChange: (event: any) => {
@@ -168,17 +168,14 @@ export default defineComponent({
       // 颜色选择
       onColorChange: (nv: number) => {
         refData.curScheduleData.value!.color = nv;
-        changeFlag = true;
       },
       // 优先级选择
       onPriorityChange: (nv: number) => {
         refData.curScheduleData.value!.priority = nv;
-        changeFlag = true;
       },
       // 分组选择
       onGroupChange: (nv: number) => {
         refData.curScheduleData.value!.groupId = nv;
-        changeFlag = true;
       },
     };
     // ============ Tab2 ============
@@ -325,7 +322,7 @@ export default defineComponent({
         console.log("onSubtaskChange", task);
         if (task.id === -1) {
           // 新建
-          task.id = refData.curScheduleData.value.subtasks.length;
+          task.id = Math.max(Date.now(), ...refData.curScheduleData.value.subtasks.map((item) => item.id + 1));
           refData.curScheduleData.value.subtasks?.unshift(task);
         } else {
           // 更新
@@ -340,7 +337,6 @@ export default defineComponent({
             }
           }
         }
-        changeFlag = true;
         refData.curSubtask.value = task;
       },
       onSubtaskPopDismiss: () => {
@@ -374,7 +370,6 @@ export default defineComponent({
                     break;
                   }
                 }
-                changeFlag = true;
               },
             },
           ],
@@ -385,16 +380,16 @@ export default defineComponent({
     // ============ 保存 ============
     const saveActionButtons = [
       {
-        text: "保存当前日程",
+        text: "仅选定日期",
         handler: () => {
-          props.modal?.$el.dismiss(refData.curScheduleData.value, "cur");
+          props.modal?.$el.dismiss(refData.curScheduleData.value, "single");
           refData.openSaveSheet.value = false;
         },
       },
       {
-        text: "保存所有日程",
+        text: "选定日期及以后",
         handler: () => {
-          props.modal?.$el.dismiss(refData.curScheduleData.value, "all");
+          props.modal?.$el.dismiss(refData.curScheduleData.value, "future");
           refData.openSaveSheet.value = false;
         },
       },
@@ -415,10 +410,16 @@ export default defineComponent({
           refData.toastData.value.isOpen = true;
           return;
         }
-        if (changeFlag && refData.curScheduleData.value.id !== -1) {
+        const data = refData.curScheduleData.value;
+        if (data.id === -1) {
+          props.modal?.$el.dismiss(data, "create");
+        } else if (!_.isEqual(buildScheduleOverridePayload(data), buildScheduleOverridePayload(props.schedule))) {
+          refData.saveSheetHeader.value = _.isEqual(buildScheduleTiming(data), buildScheduleTiming(props.schedule))
+            ? "内容应用范围"
+            : "内容应用范围（排期设置单独更新模板）";
           refData.openSaveSheet.value = true;
         } else {
-          props.modal?.$el.dismiss(refData.curScheduleData.value, "all");
+          props.modal?.$el.dismiss(data, "save");
         }
       },
       // 返回按钮
@@ -426,7 +427,6 @@ export default defineComponent({
         // console.log("cancel", props.schedule);
         refData.curScheduleData.value = ScheduleData.Copy(props.schedule);
         refData.openSaveSheet.value = false;
-        changeFlag = false;
         refreshUI();
         props.modal?.$el.dismiss([], "cancel");
       },
@@ -457,9 +457,6 @@ export default defineComponent({
       ...tab2Method,
       ...tab3Method,
       ...uiMethod,
-      // 导出 changeFlag 供 methods 使用
-      getChangeFlag: () => changeFlag,
-      setChangeFlag: (v: boolean) => { changeFlag = v; },
     };
   },
   data() {
@@ -483,7 +480,6 @@ export default defineComponent({
             text: "确定",
             handler: (e) => {
               this.curScheduleData.score = parseInt(e[0]);
-              this.setChangeFlag(true);
             },
           },
         ],

@@ -69,7 +69,8 @@ class ScheduleData:
         self.saveScore: Optional[int] = None  # 实际获得积分
 
     @classmethod
-    def from_db_rows(cls, schedule_row: dict, save_row: Optional[dict] = None) -> 'ScheduleData':
+    def from_db_rows(cls, schedule_row: dict, save_row: Optional[dict] = None,
+                     content_version: Optional[dict] = None) -> 'ScheduleData':
         """从数据库行创建实例，合并 t_schedule 和 t_schedule_save 数据"""
         instance = cls()
         # 从 t_schedule 获取基础数据
@@ -93,6 +94,8 @@ class ScheduleData:
         instance.subtasks = [Subtask.from_dict(st_data) for st_data in subtasks_raw]
 
         instance.userId = schedule_row.get('user_id')
+        if content_version is not None:
+            instance.apply_override(content_version)
 
         # 从 t_schedule_save 获取完成状态和覆盖数据
         if save_row:
@@ -194,4 +197,5 @@ class ScheduleSave:
         # 标记请求体中显式提供的字段，用于部分更新存档
         self.update_state: bool = False
         self.update_subtasks: bool = False
+        self.subtask_state_changes: dict = {}
         self.update_schedule_override: bool = False
